@@ -125,8 +125,10 @@ declare module 'claude-code' {
       mainSplit: Split
       /** Every subagent's model requests, summed by token kind; outlives the agents list. */
       subSplit: Split
-      /** Enabled plugins from settings, refreshed at SessionStart and each prompt. */
+      /** Plugins the session loaded, every scope, refreshed at SessionStart and each prompt. */
       enabled: string[]
+      /** Skills the session lists (plugin:skill, user, project), refreshed with `enabled`. */
+      skills: string[]
       panel: Panel
       now: number
       /** The plan's rate-limit windows, for the band's usage row. */
