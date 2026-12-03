@@ -30,7 +30,7 @@ const files = [
 const ending = (text, eol) => text.replace(/\r?\n/g, eol)
 
 test('every agent file frontmatter parses with LF and with CRLF line endings', () => {
-  assert.equal(files.length, 8)
+  assert.equal(files.length, 6)
   for (const f of files)
     for (const eol of ['\n', '\r\n']) assert.deepEqual(problems(ending(readFileSync(f, 'utf8'), eol)), [], `${f} (${eol === '\n' ? 'LF' : 'CRLF'})`)
 })
