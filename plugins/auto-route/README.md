@@ -4,8 +4,8 @@ A model-routing plugin for Claude Code. It works on its own: no other plugin is 
 
 - **One prompt section.** The main session's system prompt gets two lines: do small reads and edits yourself, use a subagent only for broad searches across many files or long build/test output, and use the fewest tool calls that finish the job. Subagents don't get it, so they never delegate further.
 - **The agents.** Six agents ship in `agents/`, so installing the plugin installs them. Each one is pinned to its model when it is spawned, unless the caller names a model.
-- **The survey gate.** On a survey of a GitHub profile or several repos, the main session's own `git clone` or repo-file fetch is refused until an explore agent (`auto-route:explore` or the built-in `Explore`) is spawned. It gives way after 2 refusals.
-
+- **The survey gate.** On a survey of a GitHub profile or several repos, the main session's own `git clone` or repo-file fetch is refused until an explore agent (`auto-route:explore` or the built-in `Explore`) is spawned. It gives way after 2 refusals. It asks for one explore agent per ~3 repos, at most 3.
+- **Trimmed build logs.** Build, test and install output (`npm`, `npx`, `tsc`, `cargo`, `pytest` and similar) over 120 lines reaches every session as its last 80 lines plus up to 40 earlier error or warning lines. Commands that read a file stay whole.
 | Work | Agent | Model |
 |---|---|---|
 | Bug that resists ordinary debugging, only when you ask for Fable | `auto-route:fable` | fable |
