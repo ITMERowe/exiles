@@ -97,6 +97,8 @@ const STRINGS = {
   busy: 'running',
   ctx: 'ctx',
   mainSession: 'Main session',
+  working: 'working',
+  idle: 'idle',
   more: 'more',
   isFailed: 'failed',
   kit: 'Skills & plugins',
@@ -207,6 +209,14 @@ const CRAB_BOX = 30
 const CELL = 3
 const FONT = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif"
 
+// An accent as a mark on the pane: darkened in light mode (TOKENS' --mix) so it holds 3:1 there.
+const ink = (c: string): string => `style="fill:color-mix(in srgb,${c} var(--mix),#000)"`
+// Whole figures only: drops trailing ' · ' segments until the line fits, never half a number.
+const fitSegs = (line: string, size: number, maxW: number): string => {
+  const p = line.split(' · ')
+  while (p.length > 1 && textWidth(p.join(' · '), size) > maxW) p.pop()
+  return textWidth(p.join(' · '), size) > maxW ? '' : p.join(' · ')
+}
 const xml = (s: string): string =>
   s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 
@@ -236,8 +246,8 @@ const fitText = (s: string, size: number, maxW: number): string => {
 
 // The grey tones every drawing shares, light and dark: text (t), second lines (s), tertiary text (m),
 // bar tracks (k), hairlines (ln), tertiary strokes (ms) and tiles.
-const TOKENS = `.t{fill:#1f1f1f}.s{fill:#4f4f4c}.m{fill:#6b6b68}.k{fill:#e4e4e2}.ln{stroke:#e4e4e1}.ms{stroke:#6b6b68}.tile{fill:#f4f3f0}
-@media (prefers-color-scheme: dark){.t{fill:#ececec}.s{fill:#bcbcb8}.m{fill:#9a9a96}.k{fill:#2c2c2c}.ln{stroke:#333331}.ms{stroke:#9a9a96}.tile{fill:#262625}}`
+const TOKENS = `.t{fill:#1f1f1f}.s{fill:#4f4f4c}.m{fill:#6b6b68}.k{fill:#e4e4e2}.ln{stroke:#e4e4e1}.ms{stroke:#6b6b68}.tile{fill:#f4f3f0}svg{--mix:72%}
+@media (prefers-color-scheme: dark){svg{--mix:100%}.t{fill:#ececec}.s{fill:#bcbcb8}.m{fill:#9a9a96}.k{fill:#2c2c2c}.ln{stroke:#333331}.ms{stroke:#9a9a96}.tile{fill:#262625}}`
 
 // The pixel bar, the band's rows: a dithered fill,
 // sparse at the start and dense toward the head, a faint layer for work handed out,
@@ -840,7 +850,7 @@ const drawCrab = (x: number, y: number, costume: string, dim: boolean, isWalking
 }
 
 const statusMark = (x: number, y: number, status: string, color: string): string => {
-  if (status === 'running') return `<circle class="live" cx="${x}" cy="${y}" r="3.5" fill="${color}"/>`
+  if (status === 'running') return `<circle class="live" cx="${x}" cy="${y}" r="3.5" ${ink(color)}/>`
   if (status === 'done') return `<path d="M${x - 5} ${y}l3.5 3.5 6.5-7" fill="none" stroke="${DONE}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
   if (status === 'failed') return `<path d="M${x - 4} ${y - 4}l8 8M${x + 4} ${y - 4}l-8 8" stroke="${FAIL}" stroke-width="1.8" stroke-linecap="round"/>`
   return `<circle class="ms" cx="${x}" cy="${y}" r="5" fill="none" stroke-width="1.4"/><path class="ms" d="M${x} ${y - 2.5}v2.8l1.8 1.2" fill="none" stroke-width="1.4" stroke-linecap="round"/>`
@@ -882,8 +892,10 @@ const lookOf = (a: AgentRun): [color: string, tag: string] => {
 export const callsOf = (list: readonly WorkItem[], who: string | undefined): WorkItem[] => (who ? list.filter(w => w.who === who) : [])
 
 // One row for every kind of work (a subagent, a background job, a planned step), drawn alike:
-// the crab, the title with its status mark, a line of tag and meta with the numbers on its right, and a bar.
+// the crab, the title with its status mark, a line of tag and meta with the numbers on its right, and a bar
+// when there is progress to show: a row without one is ROW_FLAT_H.
 const ROW_H = 58
+const ROW_FLAT_H = 44
 type RowSpec = {
   crab: string
   title: string
@@ -891,67 +903,73 @@ type RowSpec = {
   color: string
   meta: string
   stats: string
-  /** The bar's fill, 0 to 1: the run's own progress. */
-  fill: number
+  /** The bar's fill, 0 to 1: the run's own progress; null draws no bar. */
+  fill: number | null
   status: string
   dim?: boolean
 }
-// Room on the title line for the row's call-list toggle, laid over the drawing: the desktop draws its label
-// ("999 tool calls", about 96 px) 3 columns in from the right, clear of the status mark.
-const TOGGLE_W = 120
+// Room on the title line for the row's call-list toggle, laid over the drawing: the desktop draws its children
+// ("▸ 999", about 40 px; the label only names it) 3 columns in from the right, clear of the status mark.
+const TOGGLE_W = 56
 const workRowSvg = (W: number, r: RowSpec, hasToggle = false): string => {
   const textW = W - 42 - 22 - (hasToggle ? TOGGLE_W : 0)
   const barW = W - 42
   // The numbers take at most 60% of the line, so the tag and meta keep at least 40%.
-  const stats = r.stats ? fitText(r.stats, 11, barW * 0.6 - 12) : ''
+  const stats = r.stats ? fitSegs(r.stats, 11, barW * 0.6 - 12) : ''
   const statsW = stats ? textWidth(stats, 11) + 12 : 0
   const left = fitText(`${r.tag}${r.meta ? ` · ${r.meta}` : ''}`, 11, Math.max(40, barW - statsW))
-  const fillW = Math.round(barW * Math.max(0, Math.min(1, r.fill)))
+  const fillW = Math.round(barW * Math.max(0, Math.min(1, r.fill ?? 0)))
+  const RH = r.fill === null ? ROW_FLAT_H : ROW_H
   return svg(
     W,
-    ROW_H,
+    RH,
     `${r.crab}
 <text class="${r.dim ? 's' : 't'}" x="42" y="17" font-family="${FONT}" font-size="13" font-weight="600">${xml(fitText(r.title, 13, textW))}</text>
 <text class="s" x="42" y="34" font-family="${FONT}" font-size="11">${xml(left)}</text>
 ${stats ? `<text class="s" x="${W}" y="34" text-anchor="end" font-family="${FONT}" font-size="11" font-variant-numeric="tabular-nums">${xml(stats)}</text>` : ''}
-<rect class="k" x="42" y="44" width="${barW}" height="4" rx="2"/>${fillW > 0 ? `<rect x="42" y="44" width="${fillW}" height="4" rx="2" fill="${r.color}"/>` : ''}
+${r.fill === null ? '' : `<rect class="k" x="42" y="44" width="${barW}" height="4" rx="2"/>${fillW > 0 ? `<rect x="42" y="44" width="${fillW}" height="4" rx="2" fill="${r.color}"/>` : ''}`}
 ${statusMark(W - 10, 14, r.status, r.color)}
-<line class="ln" x1="0" y1="${ROW_H - 0.5}" x2="${W}" y2="${ROW_H - 0.5}"/>`,
+<line class="ln" x1="0" y1="${RH - 0.5}" x2="${W}" y2="${RH - 0.5}"/>`,
   )
 }
 // One tool call under its row, one line always: its kind's glyph under the row's title, the label cut to fit,
 // a faint guide on the left tying the list to its row. A drawing, so its height is exact and the cards' heights
-// add up. It has no crab, so it carries only the grey tokens.
+// add up. It has no crab, so it carries only the grey tokens. A glyph with no colour is muted.
 const CALL_H = 18
 const callSvg = (W: number, glyph: string, color: string, label: string): string =>
   svg(
     W,
     CALL_H,
     `<line class="ln" x1="${20}" y1="0" x2="${20}" y2="${CALL_H}"/>
-<text x="42" y="13" font-family="${FONT}" font-size="11" fill="${color}">${xml(glyph)}</text>
+<text x="42" y="13" font-family="${FONT}" font-size="11" ${color ? ink(color) : 'class="m"'}>${xml(glyph)}</text>
 <text class="s" x="56" y="13" font-family="${FONT}" font-size="11">${xml(fitText(label.replace(/\s+/g, ' ').trim(), 11, W - 56 - 8))}</text>`,
     `<style>${TOKENS}</style>`,
   )
 const ROW_CRAB_Y = 10
 
-const agentSvg = (W: number, a: AgentRun, at: number, hasToggle = false): string => {
+// A running agent's bar: its reported steps; none before it reports any, or once it has ended.
+const barOf = (a: AgentRun): number | null => (a.status === 'running' ? progressOf(a) : null)
+
+// An agent's row as drawn; its alt text reads the same words.
+const agentSpec = (a: AgentRun, at: number): RowSpec => {
   const s = tr()
   const [color, tag] = lookOf(a)
   const meta = [runModel(a)]
   if (a.round > 1) meta.push(`${s.round} ${a.round}`)
-  if (a.stepTotal) meta.push(`${a.stepDone ?? 0}/${a.stepTotal}${a.stepNote ? ' ' + a.stepNote : ''}`)
   if (a.status === 'failed') meta.push(s.failed)
-  return workRowSvg(W, {
+  const step = a.status === 'running' && a.stepTotal ? `${a.stepDone ?? 0}/${a.stepTotal}${a.stepNote ? ' ' + a.stepNote : ''}` : ''
+  return {
     crab: rowCrab(0, ROW_CRAB_Y, costumeOf(a), false, a.status === 'running', modelTint(a.model)),
     title: a.description || a.type,
-    tag,
+    tag: step ? `${step} · ${tag}` : tag,
     color,
     meta: meta.join(' · '),
     stats: [`${s.ctx} ${ctxOf(a)}%`, `≈${fmtCost(a.costUsd)}`, fmtTime(elapsed(a, at))].join(' · '),
-    fill: progressOf(a) ?? 0,
+    fill: barOf(a),
     status: a.status,
-  }, hasToggle)
+  }
 }
+const agentSvg = (W: number, a: AgentRun, at: number, hasToggle = false): string => workRowSvg(W, agentSpec(a, at), hasToggle)
 
 const plannedSvg = (W: number, p: Planned): string => {
   const tier = p.tier in TIER_COLOR ? p.tier : 'other'
@@ -964,13 +982,13 @@ const plannedSvg = (W: number, p: Planned): string => {
     color: colorOf(tier),
     meta: meta.filter(Boolean).join(' · '),
     stats: '',
-    fill: 0,
+    fill: null,
     status: 'planned',
     dim: true,
   })
 }
 
-// A background job: a crab in the job's own colour; the bar fills when it ends.
+// A background job: a crab in the job's own colour.
 const bgSvg = (W: number, t: BgTask, at: number): string => {
   const tint = tintOf(t.id)
   return workRowSvg(W, {
@@ -980,7 +998,7 @@ const bgSvg = (W: number, t: BgTask, at: number): string => {
     color: tint,
     meta: t.status === 'failed' ? tr().failed : '',
     stats: fmtTime((t.endedAt ?? Math.max(at, t.startedAt)) - t.startedAt),
-    fill: t.status === 'running' ? 0 : 1,
+    fill: null,
     status: t.status,
   })
 }
@@ -990,13 +1008,13 @@ const TASK_TINT = '#7FA7D9'
 const taskSvg = (W: number, t: Task, n: number, total: number): string =>
   workRowSvg(W, {
     // A smaller crab than an agent's, so a task reads as a task.
-    crab: crab(5, ROW_CRAB_Y + 6, 'other', t.status === 'pending', t.status === 'in_progress', 0.7, false, TASK_TINT),
+    crab: crab(5, ROW_CRAB_Y + 2, 'other', t.status === 'pending', t.status === 'in_progress', 0.7, false, TASK_TINT),
     title: t.content,
     tag: 'task',
     color: TASK_TINT,
     meta: `${n}/${total}`,
     stats: '',
-    fill: t.status === 'completed' ? 1 : 0,
+    fill: null,
     status: t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'running' : 'planned',
     dim: t.status === 'pending',
   })
@@ -1081,11 +1099,14 @@ export const kitLabel = (name: string): string => {
 const whoName = (who: string, list: readonly AgentRun[]): string =>
   who === 'main' ? 'main' : (list.find(a => a.agentId === who)?.type ?? 'subagent')
 
+// Who used it last and how often: the active row's second line and its alt text.
+const kitSub = (r: KitRow, list: readonly AgentRun[]): string => `${whoName(r.use?.who ?? 'main', list)} · ${r.use?.count ?? 0}×`
+
 // A skill or plugin in use now (the others sit in the chip grid): its crab walks and its dot is lit.
 const kitRowSvg = (W: number, r: KitRow, list: readonly AgentRun[]): string => {
   const tint = skillTint(r.name)
   const kindW = textWidth(r.kind, 11)
-  const sub = `now · ${whoName(r.use?.who ?? 'main', list)} · ${r.use?.count ?? 0}×`
+  const sub = kitSub(r, list)
   return svg(
     W,
     SKILL_ROW_H,
@@ -1093,7 +1114,7 @@ const kitRowSvg = (W: number, r: KitRow, list: readonly AgentRun[]): string => {
 <text class="t" x="36" y="17" font-family="${FONT}" font-size="13" font-weight="600">${xml(fitText(kitLabel(r.name), 13, W - 36 - kindW - 30))}</text>
 <text class="s" x="36" y="31" font-family="${FONT}" font-size="11">${xml(fitText(sub, 11, W - 90))}</text>
 <text class="m" x="${W - 22}" y="17" text-anchor="end" font-family="${FONT}" font-size="11">${r.kind}</text>
-<circle class="live" cx="${W - 10}" cy="14" r="3.5" fill="${tint}"/>`,
+<circle class="live" cx="${W - 10}" cy="14" r="3.5" ${ink(tint)}/>`,
   )
 }
 
@@ -1131,8 +1152,8 @@ const mainRowSvg = (W: number, step: string, item: WorkItem | undefined, isWorki
   // The head is cut to fit as one line: the name in bold, the model after it.
   const head = fitText(`${s.mainSession}${model ? ` · ${modelName(model)}` : ''}`, 13, W - 70)
   const cut = Math.min(s.mainSession.length, head.length)
-  // The numbers take at most 60% of the line, so the step keeps at least 40%.
-  const nums = fitText(stats, 11, (W - 70) * 0.6)
+  // The numbers share the last line with the last action, taking at most 60% of it.
+  const nums = fitSegs(stats, 11, (W - 70) * 0.6)
   const numsW = nums ? textWidth(nums, 11) + 12 : 0
   return svg(
     W,
@@ -1140,10 +1161,10 @@ const mainRowSvg = (W: number, step: string, item: WorkItem | undefined, isWorki
     `<rect class="tile ln" x="0.5" y="0.5" width="${W - 1}" height="${MAIN_ROW_H - 10}" rx="10" stroke-width="1"/>
 ${rowCrab(6, 10, 'king', false, isWorking, model ? modelTint(model) : undefined)}
 <text x="46" y="18" font-family="${FONT}" font-size="13"><tspan class="t" font-weight="600">${xml(head.slice(0, cut))}</tspan><tspan class="s">${xml(head.slice(cut))}</tspan></text>
-<text class="s" x="46" y="33" font-family="${FONT}" font-size="11">${xml(fitText(step || s.noTasks, 11, W - 70 - numsW))}</text>
-${nums ? `<text class="s" x="${W - 12}" y="33" text-anchor="end" font-family="${FONT}" font-size="11" font-variant-numeric="tabular-nums">${xml(nums)}</text>` : ''}
-${item ? `<text x="46" y="46" font-family="${FONT}" font-size="11"><tspan fill="${KIND[item.kind][1]}">${KIND[item.kind][0]}</tspan><tspan class="m"> ${xml(fitText(item.label, 11, W - 80))}</tspan></text>` : ''}
-${isWorking ? `<circle class="live" cx="${W - 10}" cy="14" r="3.5" fill="${LIVE}"/>` : ''}`,
+<text class="s" x="46" y="33" font-family="${FONT}" font-size="11">${xml(fitText(step || s.noTasks, 11, W - 58))}</text>
+${nums ? `<text class="s" x="${W - 12}" y="46" text-anchor="end" font-family="${FONT}" font-size="11" font-variant-numeric="tabular-nums">${xml(nums)}</text>` : ''}
+${item ? `<text x="46" y="46" font-family="${FONT}" font-size="11"><tspan ${ink(KIND[item.kind][1])}>${KIND[item.kind][0]}</tspan><tspan class="m"> ${xml(fitText(item.label, 11, W - 80 - numsW))}</tspan></text>` : ''}
+${isWorking ? `<circle class="live" cx="${W - 10}" cy="14" r="3.5" ${ink(LIVE)}/>` : ''}`,
   )
 }
 
@@ -1406,27 +1427,12 @@ export const hideoutSvg = (W: number, crew: Crew, at: number): string => {
     atSeat[c] = `<g class="idle i${i}" style="animation-delay:-${(i * 0.25) % 1}s">${moves ? `<g class="mv">${body}</g>` : body}</g>`
   })
   const room = bg.objs.map(o => o.svg + (o.seat ? (atSeat[o.seat] ?? '') : '')).join('')
-  // The tags are slates hung along the top of the room. They hold words.
-  // shortcut: tags that do not fit across the pane are left off; the alt text still counts them.
-  let tx = 10
-  const tags: string[] = []
-  for (const c of SEATS) {
-    const n = crew.out[c] ?? 0
-    if (n < 1) continue
-    const label = `${tierWord(c)} ×${n}`
-    const w = Math.round(textWidth(label, 9) + 14)
-    if (tx + w > W - 10) break
-    tags.push(`<rect x="${tx}" y="8" width="${w}" height="11" fill="#1d140e" stroke="${WOOD[2]}" stroke-width="1"/>
-<rect x="${tx + 3}" y="11" width="4" height="5" fill="${TIER_COLOR[c] ?? '#E2C46A'}"/>
-<text x="${tx + 9 + (w - 11) / 2}" y="17" text-anchor="middle" font-family="${FONT}" font-size="9" font-weight="600" fill="#f2e6c8">${xml(label)}</text>`)
-    tx += w + 3
-  }
   // The frame is the scene's own: rounded as the cards' borders are (measured about 12 px), a 1 px line of
   // the darkest wood over the vignette. The room is shifted to the pane; the vignette is the pane's.
   const out = svg(
     W,
     SCENE_H,
-    `${TAVERN_CSS}${idle.length ? `<style>${idle.join('')}</style>` : ''}<defs><clipPath id="tvc"><rect width="${W}" height="${SCENE_H}" rx="12"/></clipPath></defs><g clip-path="url(#tvc)"><g shape-rendering="crispEdges"><g transform="translate(${bg.dx} 0)">${bg.under}${room}${walkers.join('')}${bg.light}</g>${bg.glass}</g>${tags.join('')}</g><rect x=".5" y=".5" width="${W - 1}" height="${SCENE_H - 1}" rx="11.5" fill="none" stroke="${WOOD[0]}" stroke-width="1"/>`,
+    `${TAVERN_CSS}${idle.length ? `<style>${idle.join('')}</style>` : ''}<defs><clipPath id="tvc"><rect width="${W}" height="${SCENE_H}" rx="12"/></clipPath></defs><g clip-path="url(#tvc)"><g shape-rendering="crispEdges"><g transform="translate(${bg.dx} 0)">${bg.under}${room}${walkers.join('')}${bg.light}</g>${bg.glass}</g></g><rect x=".5" y=".5" width="${W - 1}" height="${SCENE_H - 1}" rx="11.5" fill="none" stroke="${WOOD[0]}" stroke-width="1"/>`,
     CRAB_CSS,
   )
   if (!isWalking) tavernMemo.set(key, out)
@@ -2063,8 +2069,8 @@ export const register: Register = (on, options) => {
 
       // `node` draws the item; `h` is its height, summed before anything is drawn.
       type Item = { key: string; h: number; node: () => unknown }
-      // A row with tool calls gets a toggle on its title line; pressed, its calls list under it. `h` is ROW_H unless set.
-      type Row = { key: string; node: () => unknown; extra: Item[]; h?: number }
+      // A row with tool calls gets a toggle on its title line; pressed, its calls list under it. `h` is its drawing's.
+      type Row = { key: string; node: () => unknown; extra: Item[]; h: number }
       const sectionHead = (k: string, label: string, count: string): Item => ({
         key: `h-${k}`,
         // An 8px gap above each head, so folded heads do not stack flush.
@@ -2080,7 +2086,7 @@ export const register: Register = (on, options) => {
       const rowItems = (k: string, list: Row[], max = Infinity): Item[] =>
         folded(k)
           ? []
-          : [...list.slice(0, max).flatMap(r => [{ key: r.key, h: r.h ?? ROW_H, node: r.node }, ...r.extra]), ...(list.length > max ? [moreLine(`${k}-more`, list.length - max)] : [])]
+          : [...list.slice(0, max).flatMap(r => [{ key: r.key, h: r.h, node: r.node }, ...r.extra]), ...(list.length > max ? [moreLine(`${k}-more`, list.length - max)] : [])]
 
       const CALLS_SHOWN = 20
       const DONE_SHOWN = 30
@@ -2091,12 +2097,12 @@ export const register: Register = (on, options) => {
       const moreLine = (key: string, n: number): Item => ({
         key,
         h: CALL_H,
-        node: () => <Svg key={key} source={callSvg(colW, '+', '#9a9a96', `${n} ${s.more}`)} alt={`+${n} ${s.more}`} width={colW} height={CALL_H} />,
+        node: () => <Svg key={key} source={callSvg(colW, '+', '', `${n} ${s.more}`)} alt={`+${n} ${s.more}`} width={colW} height={CALL_H} />,
       })
-      // `src` draws the row's picture.
-      const row = (key: string, src: () => string, alt: string, calls: WorkItem[] = []): Row => {
-        const art = () => <Svg key={key} source={src()} alt={alt} width={colW} height={ROW_H} />
-        if (!calls.length) return { key, node: art, extra: [] }
+      // `src` draws the row's picture, `rowH` tall (`h` is the JSX factory): ROW_H with a bar, ROW_FLAT_H without.
+      const row = (key: string, src: () => string, alt: string, calls: WorkItem[] = [], rowH = ROW_FLAT_H): Row => {
+        const art = () => <Svg key={key} source={src()} alt={alt} width={colW} height={rowH} />
+        if (!calls.length) return { key, node: art, extra: [], h: rowH }
         const open = isOpen(key)
         const shown = calls.slice(-CALLS_SHOWN)
         const callLine = (w: WorkItem, i: number): Item => ({
@@ -2106,6 +2112,7 @@ export const register: Register = (on, options) => {
         })
         return {
           key,
+          h: rowH,
           node: () => (
             <Box key={`${key}-box`} flexDirection="column">
               {art()}
@@ -2130,7 +2137,9 @@ export const register: Register = (on, options) => {
       const agentCalls = (a: AgentRun) => callsOf(byWho.get(a.agentId ?? '') ?? [], a.agentId)
       const agentRow = (a: AgentRun) => {
         const calls = agentCalls(a)
-        return row(a.id, () => agentSvg(colW, a, at, calls.length > 0), `${a.description || a.type}: ${modelName(a.model)}, ${statusWord(a.status)}`, calls)
+        const r = agentSpec(a, at)
+        const alt = `${r.title}: ${[r.tag, r.meta, r.stats].filter(Boolean).join(' · ')}, ${statusWord(a.status)}`
+        return row(a.id, () => workRowSvg(colW, r, calls.length > 0), alt, calls, r.fill === null ? ROW_FLAT_H : ROW_H)
       }
       const bgRow = (t: BgTask) => row(`bg-${t.id}`, () => bgSvg(colW, t, nowAt), `${t.kind}: ${t.label}, ${statusWord(t.status)}`)
       // A task is a card with its crab, like an agent row, without the tool-call toggle.
@@ -2147,9 +2156,10 @@ export const register: Register = (on, options) => {
       ]
       const doneAll: Row[] = [...finished.map(agentRow), ...bgList.filter(t => t.status !== 'running').map(bgRow), ...tasksAt('completed')]
 
-      const mainAlt = [`${s.mainSession}${split.model ? `, ${modelName(split.model)}` : ''}`, mainStep].filter(Boolean).join(': ')
+      const mainStats = [mainCtx, `≈${fmtCost(t.cost)}`, `${fmtTokens(t.tokens)} ${s.tokensWord}`, fmtTime(t.time)].filter(Boolean).join(' · ')
+      const mainAlt = `${s.mainSession}${split.model ? `, ${modelName(split.model)}` : ''}, ${isMainWorking ? s.working : s.idle}: ${[mainStep, mainStats].filter(Boolean).join(' · ')}`
       const crewItems: Item[] = [
-        { key: 'main', h: MAIN_ROW_H, node: () => <Svg key="main" source={mainRowSvg(colW, mainStep, mainItem, isMainWorking, split.model, [mainCtx, `≈${fmtCost(t.cost)}`, `${fmtTokens(t.tokens)} ${s.tokensWord}`, fmtTime(t.time)].filter(Boolean).join(' · '))} alt={mainAlt} width={colW} height={MAIN_ROW_H} /> },
+        { key: 'main', h: MAIN_ROW_H, node: () => <Svg key="main" source={mainRowSvg(colW, mainStep, mainItem, isMainWorking, split.model, mainStats)} alt={mainAlt} width={colW} height={MAIN_ROW_H} /> },
         ...(isEmpty ? [{ key: 'empty', h: ROW_PX, node: () => <Text key="empty" dimColor>{s.empty}</Text> }] : []),
         // Subagents, background jobs and tasks share the sections: only running or not sets them apart.
         ...(runAll.length ? [sectionHead('run', s.running, String(runAll.length))] : []),
@@ -2173,7 +2183,7 @@ export const register: Register = (on, options) => {
         })
       const kitItems: Item[] = [
         ...(kitRows.length === 0 ? [{ key: 'kit-none', h: ROW_PX, node: () => <Text key="kit-none" dimColor>{s.kitEmpty}</Text> }] : []),
-        ...kitShown.map(r => ({ key: `kit-${r.name}`, h: SKILL_ROW_H, node: () => <Svg key={`kit-${r.name}`} source={kitRowSvg(colW, r, list)} alt={`${r.kind} ${r.name}: ${s.active}`} width={colW} height={SKILL_ROW_H} /> })),
+        ...kitShown.map(r => ({ key: `kit-${r.name}`, h: SKILL_ROW_H, node: () => <Svg key={`kit-${r.name}`} source={kitRowSvg(colW, r, list)} alt={`${r.kind} ${r.name}: ${s.active}, ${kitSub(r, list)}`} width={colW} height={SKILL_ROW_H} /> })),
         ...(kitMore > 0 ? [{ key: 'kit-more', h: ROW_PX, node: () => <Text key="kit-more" dimColor>+{kitMore} more in use</Text> }] : []),
         ...chipItems('kit-idle', kitUsed, CHIP_TOP, false),
         ...(kitAvail.length ? [sectionHead('avail', s.available, String(kitAvail.length))] : []),

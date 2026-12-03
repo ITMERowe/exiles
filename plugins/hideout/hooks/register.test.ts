@@ -106,8 +106,8 @@ test('desktop: a running plugin agent wears its model and bare type; the main ro
   const run = String(svgs.find(el => String(el.props.alt).startsWith('Look around'))?.props.source)
   expect(run).toContain('explorer · ')
   expect(run).not.toContain('scout:')
-  // No savvy tier: the live dot takes the model's shell, Sonnet blue.
-  expect(run).toMatch(/class="live"[^>]*fill="#7B7BF0"/)
+  // No savvy tier: the live dot takes the model's shell, Sonnet blue, mixed toward ink in light mode.
+  expect(run).toMatch(/class="live"[^>]*color-mix\(in srgb,#7B7BF0 var\(--mix\)/)
   const main = String(svgs.find(el => String(el.props.alt).startsWith('Main session'))?.props.source)
   expect(main).toContain('ctx 13%')
   expect(main).toContain('130k tokens')

@@ -44,7 +44,7 @@ test('the tavern with all eight crabs drawn, seated or walking, stays under the 
     // Seven idling and one walking: both kinds of motion at once.
     const mixed = hideoutSvg(W, { out: {}, go: { explore: { from: 0, to: 1, start: 0 } }, tint }, 2000)
     for (const s of [seated, walking, mixed]) {
-      // Margin under 131072 for the slates and the crab CSS growing.
+      // Margin under 131072 for the crab CSS growing.
       expect(s.length).toBeLessThan(120_000)
       expect(s).not.toMatch(/NaN|undefined|\[object/)
     }
