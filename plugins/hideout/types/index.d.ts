@@ -117,6 +117,8 @@ declare module 'claude-code' {
       bg: BgTask[]
       work: WorkItem[]
       tasks: Task[]
+      /** Main-session tool calls since update_plan or wrap_up last ran: the stale-plan nudge's count. */
+      planCalls: number
       kit: SkillUse[]
       /** Plugins whose SessionStart hook added context: on for the whole session. */
       modes: string[]

@@ -16,6 +16,11 @@ const now = atom({ plugin: 'hideout', key: 'now' } as const, 0)
 const bg = atom({ plugin: 'hideout', key: 'bg' } as const, [])
 const work = atom({ plugin: 'hideout', key: 'work' } as const, [])
 const tasks = atom({ plugin: 'hideout', key: 'tasks' } as const, [])
+// Main-session tool calls since update_plan or wrap_up last ran: it rises past STALE_AFTER once per plan change.
+const planCalls = atom({ plugin: 'hideout', key: 'planCalls' } as const, 0)
+const STALE_AFTER = 15
+const STALE_NUDGE = `Plan unchanged for ${STALE_AFTER} tool calls: if a step is done, call update_plan with advance.`
+const PLAN_TOOLS = ['mcp__ccd_turn__update_plan', 'mcp__ccd_turn__wrap_up']
 const kit = atom({ plugin: 'hideout', key: 'kit' } as const, [])
 // Plugins whose SessionStart hook added context: on for the whole session, so each prompt counts as their use.
 const modes = atom({ plugin: 'hideout', key: 'modes' } as const, [])
@@ -1764,12 +1769,23 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: 'mcp__ccd_turn__update_plan' }, async ($, e, next) => {
     const at = await $.clock.now()
     await update($, tasks, list => applyPlan(list, e as Record<string, unknown>, at))
+    await update($, planCalls, () => 0)
     return next(e)
   }).catch(($, e, next) => next(e))
   on('tool.call', { tool: 'mcp__ccd_turn__wrap_up' }, async ($, e, next) => {
     const at = await $.clock.now()
     await update($, tasks, list => list.map(t => stampTask({ ...t, status: 'completed' }, t, at)))
+    await update($, planCalls, () => 0)
     return next(e)
+  }).catch(($, e, next) => next(e))
+  // A step left in progress for STALE_AFTER main-session calls, with more to come: one line asks the model to move the plan on.
+  on('classic.PostToolUse', async ($, e, next) => {
+    const r = await next(e)
+    if (e.agent_id || PLAN_TOOLS.includes(e.tool_name)) return r
+    if ((await update($, planCalls, n => n + 1)) !== STALE_AFTER) return r
+    const list = await read($, tasks)
+    if (!list.some(t => t.status === 'in_progress') || !list.some(t => t.status === 'pending')) return r
+    return { ...r, additionalContext: [...(r.additionalContext ?? []), STALE_NUDGE] }
   }).catch(($, e, next) => next(e))
   on('tool.call', async ($, e, next) => {
     const k = kitOf(e.tool)
