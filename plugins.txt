@@ -3,6 +3,5 @@
 ponytail@ponytail DietrichGebert/ponytail
 caveman@caveman JuliusBrussee/caveman
 superpowers@superpowers-marketplace obra/superpowers-marketplace
-savvy-flow@claude-kit JohnnyVizz/claude-kit
 hideout@exiles ITMERowe/exiles
 auto-route@exiles ITMERowe/exiles
