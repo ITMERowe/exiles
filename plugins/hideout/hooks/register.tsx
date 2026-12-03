@@ -1009,17 +1009,18 @@ const TASK_TINT = '#7FA7D9'
 const TASK_H = 28
 const taskSvg = (W: number, t: Task, n: number, total: number): string => {
   const num = `${n}/${total}`
-  // A short bar beside the number: how far through the list this task sits.
-  const BAR = 36
+  // A short bar beside the number, dropped when narrow: full when done, n/total while running, empty pending.
+  const BAR = W < 320 ? 0 : 36
+  const fill = t.status === 'completed' ? 1 : t.status === 'in_progress' ? n / total : 0
   const numW = textWidth(num, 11)
-  const barX = W - 24 - numW - 6 - BAR
+  const barX = W - 24 - numW - (BAR ? 6 + BAR : 0)
   const textW = barX - 30 - 8
   return svg(
     W,
     TASK_H,
     `${crab(8, 5, 'other', t.status === 'pending', t.status === 'in_progress', 0.5, false, TASK_TINT)}
 <text class="${t.status === 'pending' ? 's' : 't'}" x="30" y="18" font-family="${FONT}" font-size="12">${xml(fitText(t.content, 12, textW))}</text>
-<rect class="k" x="${barX}" y="12" width="${BAR}" height="4" rx="2"/><rect x="${barX}" y="12" width="${Math.round((BAR * n) / total)}" height="4" rx="2" ${ink(TASK_TINT)}/>
+${BAR ? `<rect class="k" x="${barX}" y="12" width="${BAR}" height="4" rx="2"/>${fill ? `<rect x="${barX}" y="12" width="${Math.round(BAR * fill)}" height="4" rx="2" ${ink(TASK_TINT)}/>` : ''}` : ''}
 <text class="s" x="${W - 24}" y="18" text-anchor="end" font-family="${FONT}" font-size="11" font-variant-numeric="tabular-nums">${num}</text>
 ${statusMark(W - 10, 14, t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'running' : 'planned', TASK_TINT)}
 <line class="ln" x1="0" y1="${TASK_H - 0.5}" x2="${W}" y2="${TASK_H - 0.5}"/>`,
