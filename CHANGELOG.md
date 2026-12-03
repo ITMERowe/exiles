@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 Code changes, newest first: each file and section, what changed and why.
 
