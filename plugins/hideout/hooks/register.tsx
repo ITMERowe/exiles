@@ -555,8 +555,8 @@ export const totals = (list: AgentRun[], at: number, session: SessionFigures = {
 
 // --- desktop drawings: each row is one SVG, as the band above the prompt is.
 
-// The pane's backdrop: a dotted grid as tall as the content laid over it; the
-// row SVGs are transparent, so it shows through between their marks.
+// The pane's backdrop: a blank sheet as tall as the content laid over it; the
+// row SVGs are transparent, so it only sets the height.
 // The engine refuses an Svg taller than 4096px, so a long grid is stacked from
 // tiles of at most this height.
 const GRID_TILE = 4096
