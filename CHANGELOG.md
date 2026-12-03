@@ -3,6 +3,10 @@
 Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-03
+### hideout 3.4.2: Available grouped by plugin
+- `plugins/hideout/hooks/register.tsx` (`kitRowsOf`, `chipLabel`): unused plugin skills fold into one row per plugin with their count (`caveman · 23`); skills of no plugin stay one row each. Chip text and alt text use `chipLabel`. `fold.test.ts` updated. Why: 71 chips, mostly caveman, superpowers and ponytail skills, buried the rest.
+
+## 2026-12-03
 ### hideout 3.4.1: pane titled Hideout
 - `plugins/hideout/hooks/register.tsx`: the crew pane's title is `Hideout`, not `Agents`; the band button reads `▸ Hideout` when idle, not `▸ crew`; the crew card inside keeps `Agents`. The desktop band row has 2 columns of right padding (and the width reserve grows 16 px) so the button no longer sits on the edge. `.claude-plugin/plugin.json`: 3.4.1.
 

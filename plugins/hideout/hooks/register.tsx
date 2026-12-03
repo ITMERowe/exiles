@@ -1083,7 +1083,7 @@ export const pluginsIn = (texts: readonly string[], enabled: readonly string[]):
     return texts.some(t => re.test(t.slice(0, HEAD)))
   })
 
-export type KitRow = { name: string; kind: SkillKind; state: 'active' | 'used' | 'idle'; use?: SkillUse }
+export type KitRow = { name: string; kind: SkillKind; state: 'active' | 'used' | 'idle'; use?: SkillUse; count?: number }
 
 // Every skill and plugin to show: used ones newest first, then enabled plugins and installed skills not used yet.
 // Active means used since the main session's last turn ended: it goes back to idle when that turn does.
@@ -1091,13 +1091,24 @@ export const kitRowsOf = (uses: readonly SkillUse[], enabled: readonly string[],
   const used = [...uses].sort((a, b) => b.at - a.at).map((u): KitRow => ({ name: u.name, kind: u.kind, state: u.at > idleAt ? 'active' : 'used', use: u }))
   // A skill named plugin:skill counts as use of that plugin.
   const seen = new Set(uses.flatMap(u => [u.name, u.name.split(':')[0] ?? u.name]))
-  // A plugin's namesake skill (p:p) reads as the plugin itself, so it is not listed twice.
+  // Unused plugin skills (p:s) fold into one row per plugin with their count; skills of no plugin stay one row each.
+  const counts = new Map<string, number>(enabled.filter(n => !seen.has(n)).map(n => [n, 0]))
+  const loose: string[] = []
+  for (const n of skills) {
+    const p = n.includes(':') ? n.split(':')[0]! : ''
+    if (seen.has(n) || (p && seen.has(p))) continue
+    if (p) counts.set(p, (counts.get(p) ?? 0) + 1)
+    else if (!counts.has(n)) loose.push(n)
+  }
   const idle = [
-    ...enabled.filter(n => !seen.has(n)).map((n): KitRow => ({ name: n, kind: 'plugin', state: 'idle' })),
-    ...skills.filter(n => !seen.has(n) && !enabled.includes(kitLabel(n))).map((n): KitRow => ({ name: n, kind: 'skill', state: 'idle' })),
+    ...[...counts].map(([n, c]): KitRow => ({ name: n, kind: 'plugin', state: 'idle', ...(c ? { count: c } : {}) })),
+    ...loose.map((n): KitRow => ({ name: n, kind: 'skill', state: 'idle' })),
   ].sort((a, b) => a.name.localeCompare(b.name))
   return [...used.filter(r => r.state === 'active'), ...used.filter(r => r.state === 'used'), ...idle]
 }
+
+// A chip's text: its label, and for a plugin row its count of unused skills.
+const chipLabel = (r: KitRow): string => (r.count ? `${kitLabel(r.name)} · ${r.count}` : kitLabel(r.name))
 
 export const kitLabel = (name: string): string => {
   const [plugin, skill] = name.split(':')
@@ -1144,7 +1155,7 @@ const kitIdleSvg = (W: number, pair: readonly KitRow[], top: number, dim = false
         const w = cw
         return `<rect class="tile ln" x="${x}" y="${y + 0.5}" width="${w}" height="${CHIP_H - 4}" rx="10" stroke-width="1"/>
 ${crab(x + 5, y + 3, 'other', true, false, 0.45, false, skillTint(r.name))}
-<text class="s" x="${x + 24}" y="${y + 14}" font-family="${FONT}" font-size="11">${xml(fitText(kitLabel(r.name), 11, w - 30))}</text>`
+<text class="s" x="${x + 24}" y="${y + 14}" font-family="${FONT}" font-size="11">${xml(fitText(chipLabel(r), 11, w - 30))}</text>`
       })
       .join('') +
       (dim ? '</g>' : ''),
@@ -2187,7 +2198,7 @@ export const register: Register = (on, options) => {
           return {
             key: `${k}-${j}`,
             h: t + CHIP_H,
-            node: () => <Svg key={`${k}-${j}`} source={kitIdleSvg(colW, pair, t, dim)} alt={`${dim ? s.available : s.notActive}: ${pair.map(r => r.name).join(', ')}`} width={colW} height={t + CHIP_H} />,
+            node: () => <Svg key={`${k}-${j}`} source={kitIdleSvg(colW, pair, t, dim)} alt={`${dim ? s.available : s.notActive}: ${pair.map(chipLabel).join(', ')}`} width={colW} height={t + CHIP_H} />,
           }
         })
       const kitItems: Item[] = [
@@ -2333,7 +2344,7 @@ export const register: Register = (on, options) => {
     const kitAvailText = kitAvail.length > 0 && (
       <Box key="kit-avail" flexDirection="column">
         <Button key="fold-avail" label={`${folded('avail') ? '▸' : '▾'} ${s.available} · ${kitAvail.length}`} plain onPress={() => fold('avail')} />
-        {!folded('avail') && <Text dimColor>{kitAvail.map(k => kitLabel(k.name)).join(' · ')}</Text>}
+        {!folded('avail') && <Text dimColor>{kitAvail.map(chipLabel).join(' · ')}</Text>}
       </Box>
     )
     const taskRows = taskList.map((t, i) => (
