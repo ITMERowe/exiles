@@ -4,7 +4,7 @@ Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-03
 ### hideout 3.4.1: pane titled Hideout
-- `plugins/hideout/hooks/register.tsx`: the crew pane's title is `Hideout`, not `Agents`; the band button reads `▸ Hideout` when idle, not `▸ crew`; the crew card inside keeps `Agents`. `.claude-plugin/plugin.json`: 3.4.1.
+- `plugins/hideout/hooks/register.tsx`: the crew pane's title is `Hideout`, not `Agents`; the band button reads `▸ Hideout` when idle, not `▸ crew`; the crew card inside keeps `Agents`. The desktop band row has 2 columns of right padding (and the width reserve grows 16 px) so the button no longer sits on the edge. `.claude-plugin/plugin.json`: 3.4.1.
 
 ## 2026-12-03
 ### auto-route 0.8.0, hideout 3.4.0: a skill each

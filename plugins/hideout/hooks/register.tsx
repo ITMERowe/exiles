@@ -2481,16 +2481,16 @@ export const register: Register = (on, options) => {
       const { Svg } = ui
       // About 7.5 CSS px per reported column (a little low, so the band never overflows); the
       // reserve grows with the count's label, plus the dismiss button and the gaps.
-      const reserve = Math.ceil(textWidth(crewLabel, 13)) + 24 + (dismiss ? 28 : 0) + 24
+      const reserve = Math.ceil(textWidth(crewLabel, 13)) + 24 + (dismiss ? 28 : 0) + 24 + 16
       const width = Math.max(220, Math.min(1600, Math.floor((e.props.bodyColumns || 100) * 7.5 - reserve)))
       const inner = width - 16
       const rows = [...(f ? [rowSvg(f, inner, isWorking)] : []), ...(ws.length ? [usageSvg(ws, inner, at)] : [])]
       const alt = [f ? `${f.title}: ${label(f)}` : '', usageAlt].filter(Boolean).join('; ')
       // No plan and no usage window yet (the plan's windows arrive with the first request): the band is just the crew button, so it is there from the start.
-      if (!rows.length) return <Box flexDirection="column"><Box flexDirection="row">{crewButton}</Box>{rest}</Box>
+      if (!rows.length) return <Box flexDirection="column"><Box flexDirection="row" paddingRight={2}>{crewButton}</Box>{rest}</Box>
       return (
         <Box flexDirection="column">
-          <Box flexDirection="row" alignItems="center" gap={1}>
+          <Box flexDirection="row" alignItems="center" gap={1} paddingRight={2}>
             <Svg source={bandSvg(width, rows)} alt={alt} width={width} height={bandHeight(rows.length)} />
             {crewButton}
             {dismiss}
