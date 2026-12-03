@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const PLUGIN = 'hideout'
 const PROGRESS = 'mcp__hideout__progress'
@@ -29,8 +29,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(reported).toMatchObject({ result: 'ok: Tasks 0/2' })
 
     const ui = await $.ui.mount({ plugin: PLUGIN, surface, component: 'AbovePrompt', props: band })
-    // Two planned tasks, none started: the crew button counts both.
-    expect((await ui.find({ key: 'hideout-agents' }))?.props.label).toBe('2 agents')
+    // Two planned tasks, none started: nothing runs, so the crew button just names the crew.
+    expect((await ui.find({ key: 'hideout-agents' }))?.props.label).toBe('▸ crew')
 
     await $.tool.call({ tool: PROGRESS, done: 1 } as never)
     expect(opened).toEqual(['hideout-agents'])
@@ -49,7 +49,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(reported).toMatchObject({ result: 'ok: Tasks 0/200' })
 
     const bar = await $.ui.mount({ plugin: PLUGIN, surface, component: 'AbovePrompt', props: band })
-    expect((await bar.find({ key: 'hideout-agents' }))?.props.label).toBe('200 agents')
+    expect((await bar.find({ key: 'hideout-agents' }))?.props.label).toBe('▸ crew')
 
     const ui = await $.ui.mount({ plugin: PLUGIN, surface, component: 'Pane', requestId: 'hideout-agents', props: pane })
     // The desktop heading is a fold button; the Agents card grows to hold all 200 planned rows and the pane scrolls.
@@ -85,4 +85,32 @@ test('a title that is not a string and a null task cannot break the flow', async
   expect(reported).toMatchObject({ result: 'ok: Tasks 0/1' })
   const ui = await $.ui.mount({ plugin: PLUGIN, surface: 'desktop', component: 'AbovePrompt', props: band })
   expect(String((await ui.find({ type: 'Svg' }))?.props.source)).toContain('savvy-flow')
+})
+
+test('desktop: a running plugin agent wears its model and bare type; the main row shows its own context', async ($, on) => {
+  mock.clock(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
+  on('turn.step', async function* () {
+    return { turnId: 'turn', index: 0, answer: '', toolUses: [], stopReason: 'end_turn', usage: { model: 'claude-opus-5-5', input_tokens: 100_000, output_tokens: 30_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } as never
+  })
+  await $.agent.spawn({ tool_use_id: 't1', prompt: 'p', description: 'Look around', subagentType: 'scout:explorer', provider: 'engine', parentModel: 'claude-opus-5-5', background: false, fork: false } as never)
+  // One request of the main session's own: 130K of Opus 5.5's 1M window.
+  for await (const _ of ($.turn.step as (e: unknown) => AsyncIterable<unknown>)({ turnId: 'turn', index: 0, model: 'claude-opus-5-5', messageCount: 1 })) void _
+
+  const bar = await $.ui.mount({ plugin: PLUGIN, surface: 'desktop', component: 'AbovePrompt', props: band })
+  expect((await bar.find({ key: 'hideout-agents' }))?.props.label).toBe('▸ 1 running')
+
+  const ui = await $.ui.mount({ plugin: PLUGIN, surface: 'desktop', component: 'Pane', requestId: 'hideout-agents', props: pane })
+  const svgs = await ui.findAll({ type: 'Svg' })
+  const run = String(svgs.find(el => String(el.props.alt).startsWith('Look around'))?.props.source)
+  expect(run).toContain('explorer · ')
+  expect(run).not.toContain('scout:')
+  // No savvy tier: the live dot takes the model's shell, Sonnet blue.
+  expect(run).toMatch(/class="live"[^>]*fill="#7B7BF0"/)
+  const main = String(svgs.find(el => String(el.props.alt).startsWith('Main session'))?.props.source)
+  expect(main).toContain('ctx 13%')
+  expect(main).toContain('130k tokens')
+  // The card counts subagents only.
+  expect(await ui.find({ type: 'Text', text: '1' })).toBeTruthy()
 })
