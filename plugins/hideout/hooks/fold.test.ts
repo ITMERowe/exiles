@@ -35,6 +35,48 @@ test('desktop: the Finished section draws its newest 30 rows and counts the rest
   expect(alts.some(a => a.startsWith('Job 1:') || a.startsWith('Job 2:'))).toBe(false)
 })
 
+test('desktop: every loaded plugin and listed skill shows; ones not used yet fold under Available', async ($, on) => {
+  mock.clock(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  const plugin = (name: string, scope: string, state = 'enabled') => ({ name, scope, state })
+  on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({
+    value: {
+      value: [plugin('caveman@caveman', 'user'), plugin('ponytail', 'user'), plugin('context7', 'project'), plugin('ribbon', 'local'), plugin('hideout', 'user'), plugin('plugin-authoring', 'builtin'), plugin('old', 'user', 'disabled')],
+      version: 1,
+    },
+  }) as never)
+  const skill = (name: string, source: string, pluginName?: string) => ({ name, source, pluginName, tokens: 0 })
+  const listed = [
+    skill('caveman:caveman', 'plugin', 'caveman'),
+    skill('caveman:caveman-init', 'plugin', 'caveman'),
+    skill('superpowers:brainstorming', 'plugin', 'superpowers'),
+    skill('docx', 'syncedSkills', 'anthropic-skills'),
+    skill('graphify', 'userSettings'),
+    skill('impeccable', 'projectSettings'),
+    skill('ui-ux-pro-max', 'projectSettings'),
+    skill('loop', 'built-in'),
+  ]
+  on('session.usage', () => ({ value: { startedAt: 0, rateLimits: [], context: { window: 200_000, breakdown: { skills: { totalSkills: 8, includedSkills: 8, tokens: 0, skillFrontmatter: listed } } } } }) as never)
+  on('skill.prompt', () => ({ text: '' }) as never)
+  on('classic.UserPromptSubmit', () => ({}) as never)
+  await $.skill.prompt({ skill: 'graphify', text: '' } as never)
+  await $.classic.UserPromptSubmit({ prompt: 'hi' } as never)
+  const ui = await $.ui.mount({ plugin: 'hideout', surface: 'desktop', component: 'Pane', requestId: 'hideout-agents', props: pane })
+  const alts = async () => (await ui.findAll({ type: 'Svg' })).map(el => String(el.props.alt))
+  // Nine not used yet: past eight, the section starts folded. The used skill stays out in its own chip.
+  expect((await ui.find({ key: 'fold-avail' }))?.props.label).toBe('▸ Available · 9')
+  expect((await alts()).some(a => a.startsWith('Available:'))).toBe(false)
+  expect((await alts()).some(a => a.includes('graphify'))).toBe(true)
+  await ui.press({ key: 'fold-avail' })
+  const avail = (await alts()).filter(a => a.startsWith('Available: ')).flatMap(a => a.slice('Available: '.length).split(', '))
+  // Built-in and disabled ones, hideout itself, the used skill and a plugin's namesake skill are left out.
+  expect(avail).toEqual(['anthropic-skills:docx', 'caveman', 'caveman:caveman-init', 'context7', 'impeccable', 'ponytail', 'ribbon', 'superpowers:brainstorming', 'ui-ux-pro-max'])
+  // The terminal shares the fold: open here, open there.
+  const term = await $.ui.mount({ plugin: 'hideout', surface: 'terminal', component: 'Pane', requestId: 'hideout-agents', props: pane })
+  expect((await term.find({ key: 'fold-avail' }))?.props.label).toBe('▾ Available · 9')
+  expect(await term.find({ type: 'Text', text: /impeccable · ponytail/ })).toBeTruthy()
+})
+
 test('desktop: a task is a card with its crab and no call toggle', async ($, on) => {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   mock.clock(on)

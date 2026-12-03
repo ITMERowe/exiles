@@ -25,8 +25,9 @@ const NO_SPLIT: Split = { requests: 0, tokens: [0, 0, 0, 0], usd: [0, 0, 0, 0] }
 const mainSplit = atom({ plugin: 'hideout', key: 'mainSplit' } as const, NO_SPLIT)
 // Every subagent request of the session, kept apart from the agents list so the totals never drop when rows go.
 const subSplit = atom({ plugin: 'hideout', key: 'subSplit' } as const, NO_SPLIT)
-// Enabled plugins from settings, read at SessionStart and each prompt, so a redraw reads no settings.
+// Enabled plugins and installed skills, read at SessionStart and each prompt, so a redraw reads neither.
 const enabled = atom({ plugin: 'hideout', key: 'enabled' } as const, [])
+const skills = atom({ plugin: 'hideout', key: 'skills' } as const, [])
 // The plan's rate-limit windows, for the band's USAGE row.
 const windows = atom({ plugin: 'hideout', key: 'windows' } as const, [])
 type UsageWindow = { kind: string; percentUsed: number; resetsAt?: string }
@@ -103,6 +104,8 @@ const STRINGS = {
   noTasks: 'No task list yet.',
   active: 'active',
   notActive: 'not active',
+  used: 'used',
+  available: 'Available',
   hideout: 'Hideout',
   home: 'home',
   out: 'out',
@@ -1022,6 +1025,8 @@ const skillTint = (name: string): string =>
 const SKILL_SCALE = 0.7
 const SKILL_ROW_H = 38
 const SKILL_MAX = 14
+// Past this many skills and plugins not used yet, their section starts folded.
+const AVAIL_OPEN = 8
 // Tools of the app itself and of this plugin are not skills the person added.
 const SKIP_SERVERS = /^(ccd_|hideout$|claude_ai_)/
 
@@ -1053,13 +1058,17 @@ export const pluginsIn = (texts: readonly string[], enabled: readonly string[]):
 
 export type KitRow = { name: string; kind: SkillKind; state: 'active' | 'used' | 'idle'; use?: SkillUse }
 
-// Every skill and plugin to show: used ones newest first, then enabled ones not used yet.
+// Every skill and plugin to show: used ones newest first, then enabled plugins and installed skills not used yet.
 // Active means used since the main session's last turn ended: it goes back to idle when that turn does.
-export const kitRowsOf = (uses: readonly SkillUse[], enabled: readonly string[], idleAt: number): KitRow[] => {
+export const kitRowsOf = (uses: readonly SkillUse[], enabled: readonly string[], idleAt: number, skills: readonly string[] = []): KitRow[] => {
   const used = [...uses].sort((a, b) => b.at - a.at).map((u): KitRow => ({ name: u.name, kind: u.kind, state: u.at > idleAt ? 'active' : 'used', use: u }))
   // A skill named plugin:skill counts as use of that plugin.
   const seen = new Set(uses.flatMap(u => [u.name, u.name.split(':')[0] ?? u.name]))
-  const idle = enabled.filter(n => !seen.has(n)).sort().map((n): KitRow => ({ name: n, kind: 'plugin', state: 'idle' }))
+  // A plugin's namesake skill (p:p) reads as the plugin itself, so it is not listed twice.
+  const idle = [
+    ...enabled.filter(n => !seen.has(n)).map((n): KitRow => ({ name: n, kind: 'plugin', state: 'idle' })),
+    ...skills.filter(n => !seen.has(n) && !enabled.includes(kitLabel(n))).map((n): KitRow => ({ name: n, kind: 'skill', state: 'idle' })),
+  ].sort((a, b) => a.name.localeCompare(b.name))
   return [...used.filter(r => r.state === 'active'), ...used.filter(r => r.state === 'used'), ...idle]
 }
 
@@ -1088,15 +1097,16 @@ const kitRowSvg = (W: number, r: KitRow, list: readonly AgentRun[]): string => {
   )
 }
 
-// Skills and plugins not active: small chips, two to a row, each row one drawing.
+// Skills and plugins not active: small chips, two to a row, each row one drawing; `dim` for ones not used yet.
 // `top` is the gap above the first row.
 const CHIP_H = 24
 const CHIP_TOP = 8
-const kitIdleSvg = (W: number, pair: readonly KitRow[], top: number): string => {
+const kitIdleSvg = (W: number, pair: readonly KitRow[], top: number, dim = false): string => {
   const cw = (W - 6) / 2
   return svg(
     W,
     top + CHIP_H,
+    (dim ? '<g opacity=".55">' : '') +
     pair
       .map((r, i) => {
         const x = i * (cw + 6)
@@ -1106,7 +1116,8 @@ const kitIdleSvg = (W: number, pair: readonly KitRow[], top: number): string => 
 ${crab(x + 5, y + 3, 'other', true, false, 0.45, false, skillTint(r.name))}
 <text class="s" x="${x + 24}" y="${y + 14}" font-family="${FONT}" font-size="11">${xml(fitText(kitLabel(r.name), 11, w - 30))}</text>`
       })
-      .join(''),
+      .join('') +
+      (dim ? '</g>' : ''),
   )
 }
 
@@ -1422,17 +1433,40 @@ export const hideoutSvg = (W: number, crew: Crew, at: number): string => {
   return out
 }
 
-// Enabled plugins from settings: { "name@marketplace": true }.
+// The plugins the session loaded, every scope (user, project, local, managed, a --plugin-dir folder), as the engine
+// lists them; the app's built-in ones left out. Where the host serves no list, enabledPlugins from the merged settings.
 const enabledPlugins = async ($: EngineInterface): Promise<string[]> => {
   try {
-    const st = (await $.settings.read()) as { enabledPlugins?: Record<string, unknown> }
-    return Object.entries(st.enabledPlugins ?? {})
-      .filter(([, on]) => on === true)
-      .map(([k]) => k.split('@')[0] ?? k)
-      .filter(n => n !== 'hideout')
+    const { value } = await $.state.get({ plugin: 'engine', key: 'plugins' })
+    const names = value
+      ? value.filter(p => p.state === 'enabled' && p.scope !== 'builtin').map(p => p.name)
+      : Object.entries(((await $.settings.read()) as { enabledPlugins?: Record<string, unknown> }).enabledPlugins ?? {})
+          .filter(([, on]) => on === true)
+          .map(([k]) => k)
+    return [...new Set(names.map(k => k.split('@')[0] ?? k))].filter(n => n !== 'hideout')
   } catch {
     return []
   }
+}
+
+// Every skill the model is offered, as /context lists them: plugin skills (plugin:skill), ~/.claude/skills,
+// the project's .claude/skills, MCP and synced ones; the app's built-in skills left out.
+// shortcut: skills past the listing's token budget are not in it; read totalSkills if they ever need counting.
+// null where no breakdown came back (no session bound yet): the last list stands.
+const installedSkills = async ($: EngineInterface): Promise<string[] | null> => {
+  const b = (await $.session.usage({ breakdown: 'summary' }).catch(() => null))?.context.breakdown
+  if (!b) return null
+  return (b.skills?.skillFrontmatter ?? [])
+    .filter(k => k.source !== 'built-in')
+    .map(k => (k.pluginName && !k.name.includes(':') ? `${k.pluginName}:${k.name}` : k.name))
+}
+
+// Both lists, stored so a redraw reads neither; the plugin names are returned for the mode check.
+const refreshKit = async ($: EngineInterface): Promise<string[]> => {
+  const [names, found] = await Promise.all([enabledPlugins($), installedSkills($)])
+  await update($, enabled, () => names)
+  if (found) await update($, skills, () => found)
+  return names
 }
 
 // --- terminal drawing: the same rows in text.
@@ -1722,8 +1756,7 @@ export const register: Register = (on, options) => {
   // Modes a plugin's hook turns on (caveman, ponytail, ...) never call a tool: their added context is the use.
   on('classic.SessionStart', async ($, e, next) => {
     const r = await next(e)
-    const names = await enabledPlugins($)
-    await update($, enabled, () => names)
+    const names = await refreshKit($)
     const found = pluginsIn(r.additionalContext ?? [], names)
     await update($, modes, prev => [...new Set([...(e.source === 'compact' || e.source === 'resume' ? prev : []), ...found])])
     if (found.length) {
@@ -1734,8 +1767,7 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
   on('classic.UserPromptSubmit', async ($, e, next) => {
     const r = await next(e)
-    const names = await enabledPlugins($)
-    await update($, enabled, () => names)
+    const names = await refreshKit($)
     const found = [...new Set([...pluginsIn(r.additionalContext ?? [], names), ...(await read($, modes))])]
     if (found.length) {
       const at = await $.clock.now()
@@ -1955,7 +1987,7 @@ export const register: Register = (on, options) => {
     const ui = $.ui.resolve(e)
     const { Box, Text, Button } = ui
     // Every read at once.
-    const [list, bgStored, nowAt, workList, idleAt, taskList, kitList, enabledList, f, p, split, subs] = await Promise.all([
+    const [list, bgStored, nowAt, workList, idleAt, taskList, kitList, enabledList, skillList, f, p, split, subs] = await Promise.all([
       read($, agents),
       read($, bg),
       read($, now),
@@ -1964,6 +1996,7 @@ export const register: Register = (on, options) => {
       read($, tasks),
       read($, kit),
       read($, enabled),
+      read($, skills),
       read($, flow),
       read($, panel),
       read($, mainSplit),
@@ -1975,14 +2008,27 @@ export const register: Register = (on, options) => {
     const mainStep =
       taskList.find(t => t.status === 'in_progress')?.content ??
       (taskList.length ? (doneCount === taskList.length ? `all ${taskList.length} tasks done` : `${doneCount}/${taskList.length} tasks done`) : '')
-    const kitRows = kitRowsOf(kitList, enabledList, idleAt)
+    const kitRows = kitRowsOf(kitList, enabledList, idleAt, skillList)
     const kitActive = kitRows.filter(k => k.state === 'active').length
-    // Only skills in use get a full card; the rest, used earlier or not yet, sit in the chip grid.
+    // Only skills in use get a full card; ones used earlier sit in the chip grid, ones not used yet dimmed under
+    // their own fold.
     const kitLive = kitRows.filter(k => k.state === 'active')
     const kitShown = kitLive.slice(0, SKILL_MAX)
     const kitMore = kitLive.length - kitShown.length
-    const kitIdle = kitRows.filter(k => k.state !== 'active')
+    const kitUsed = kitRows.filter(k => k.state === 'used')
+    const kitAvail = kitRows.filter(k => k.state === 'idle')
     const at = Math.max(nowAt, ...list.map(a => a.startedAt), 0)
+
+    // A section header hides or shows all of its rows, on either surface. Available skills start folded once
+    // there are more than AVAIL_OPEN.
+    const foldsAt = (k: string) => k === 'avail' && kitAvail.length > AVAIL_OPEN
+    const folded = (k: string) => (k === 'done' ? p.isDoneCollapsed : (p.collapsed?.[k] ?? foldsAt(k)))
+    const fold = (k: string) =>
+      update($, panel, prev =>
+        k === 'done'
+          ? { ...prev, isDoneCollapsed: !prev.isDoneCollapsed }
+          : { ...prev, collapsed: { ...prev.collapsed, [k]: !(prev.collapsed?.[k] ?? foldsAt(k)) } },
+      )
 
     const running = list.filter(a => a.status === 'running').reverse()
     const finished = list.filter(a => a.status !== 'running').reverse()
@@ -2015,12 +2061,6 @@ export const register: Register = (on, options) => {
       const chromeOf = (k: string) => ROW_PX + 12 + CARD_PAD * 2 + (k === 'crew' && !isTwoCol ? ROW_PX : 0)
       const colW = (isTwoCol ? Math.floor(W / 2) - 18 : W) - CARD_IN
 
-      // A section header hides or shows all of its rows.
-      const folded = (k: string) => (k === 'done' ? p.isDoneCollapsed : !!p.collapsed?.[k])
-      const fold = (k: string) =>
-        update($, panel, prev =>
-          k === 'done' ? { ...prev, isDoneCollapsed: !prev.isDoneCollapsed } : { ...prev, collapsed: { ...prev.collapsed, [k]: !prev.collapsed?.[k] } },
-        )
       // `node` draws the item; `h` is its height, summed before anything is drawn.
       type Item = { key: string; h: number; node: () => unknown }
       // A row with tool calls gets a toggle on its title line; pressed, its calls list under it. `h` is ROW_H unless set.
@@ -2120,19 +2160,24 @@ export const register: Register = (on, options) => {
         // Only the newest finished rows: each is a drawing on every redraw. Planned rows stay whole.
         ...rowItems('done', doneAll, DONE_SHOWN),
       ]
+      // Chips two to a row, `top` the gap above the first; `dim` for skills and plugins not used yet.
+      const chipItems = (k: string, rows: readonly KitRow[], top: number, dim: boolean): Item[] =>
+        Array.from({ length: Math.ceil(rows.length / 2) }, (_, j): Item => {
+          const pair = rows.slice(j * 2, j * 2 + 2)
+          const t = j ? 0 : top
+          return {
+            key: `${k}-${j}`,
+            h: t + CHIP_H,
+            node: () => <Svg key={`${k}-${j}`} source={kitIdleSvg(colW, pair, t, dim)} alt={`${dim ? s.available : s.notActive}: ${pair.map(r => r.name).join(', ')}`} width={colW} height={t + CHIP_H} />,
+          }
+        })
       const kitItems: Item[] = [
         ...(kitRows.length === 0 ? [{ key: 'kit-none', h: ROW_PX, node: () => <Text key="kit-none" dimColor>{s.kitEmpty}</Text> }] : []),
         ...kitShown.map(r => ({ key: `kit-${r.name}`, h: SKILL_ROW_H, node: () => <Svg key={`kit-${r.name}`} source={kitRowSvg(colW, r, list)} alt={`${r.kind} ${r.name}: ${s.active}`} width={colW} height={SKILL_ROW_H} /> })),
         ...(kitMore > 0 ? [{ key: 'kit-more', h: ROW_PX, node: () => <Text key="kit-more" dimColor>+{kitMore} more in use</Text> }] : []),
-        ...Array.from({ length: Math.ceil(kitIdle.length / 2) }, (_, j): Item => {
-          const pair = kitIdle.slice(j * 2, j * 2 + 2)
-          const top = j ? 0 : CHIP_TOP
-          return {
-            key: `kit-idle-${j}`,
-            h: top + CHIP_H,
-            node: () => <Svg key={`kit-idle-${j}`} source={kitIdleSvg(colW, pair, top)} alt={`${s.notActive}: ${pair.map(k => k.name).join(', ')}`} width={colW} height={top + CHIP_H} />,
-          }
-        }),
+        ...chipItems('kit-idle', kitUsed, CHIP_TOP, false),
+        ...(kitAvail.length ? [sectionHead('avail', s.available, String(kitAvail.length))] : []),
+        ...(folded('avail') ? [] : chipItems('kit-avail', kitAvail, 4, true)),
       ]
       const heightOf = (items: Item[]) => items.reduce((n, i) => n + i.h, 0)
 
@@ -2178,7 +2223,7 @@ export const register: Register = (on, options) => {
       )
       const right = (
         <Box key="col-kit" flexDirection="column" width={isTwoCol ? '50%' : undefined} flexShrink={0} paddingLeft={isTwoCol ? 1 : 0}>
-          {listCard('kit', s.kit, kitRows.length ? `${kitActive} ${s.active} · ${kitIdle.length} ${s.notActive}` : '', kitItems, kitH, colW)}
+          {listCard('kit', s.kit, kitRows.length ? `${kitActive} ${s.active} · ${kitUsed.length} ${s.used}` : '', kitItems, kitH, colW)}
         </Box>
       )
       // The Hideout: the tavern scene, who is home and who is out in its alt text; it spans the pane edge
@@ -2254,20 +2299,24 @@ export const register: Register = (on, options) => {
         <Text color={t.status === 'failed' ? 'red' : t.status === 'done' ? 'green' : undefined}>{STATUS_GLYPH[t.status]}</Text> {t.kind} · {t.label}
       </Text>
     ))
-    // Every state, not only active ones, so the list matches its "N active of M" head.
-    const kitText = kitRows.slice(0, SKILL_MAX).map(k => (
+    // Active and used ones a line each; the ones not used yet under the same fold as the desktop's, dimmed.
+    const kitText = kitRows.filter(k => k.state !== 'idle').slice(0, SKILL_MAX).map(k => (
       <Text key={`kit-${k.name}`} wrap="truncate-end">
         <Text color={skillTint(k.name)} dimColor={k.state !== 'active'}>
           ▣
         </Text>{' '}
-        <Text bold={k.state === 'active'} dimColor={k.state === 'idle'}>
-          {k.name}
-        </Text>{' '}
+        <Text bold={k.state === 'active'}>{k.name}</Text>{' '}
         <Text dimColor>
-          {k.kind} · {k.state === 'idle' ? 'not used yet' : k.state}
+          {k.kind} · {k.state}
         </Text>
       </Text>
     ))
+    const kitAvailText = kitAvail.length > 0 && (
+      <Box key="kit-avail" flexDirection="column">
+        <Button key="fold-avail" label={`${folded('avail') ? '▸' : '▾'} ${s.available} · ${kitAvail.length}`} plain onPress={() => fold('avail')} />
+        {!folded('avail') && <Text dimColor>{kitAvail.map(k => kitLabel(k.name)).join(' · ')}</Text>}
+      </Box>
+    )
     const taskRows = taskList.map((t, i) => (
       <Text key={`task-${i}`} wrap="truncate-end">
         <Text color={TASK_COLOR[t.status]} dimColor={t.status === 'pending'}>
@@ -2368,6 +2417,7 @@ export const register: Register = (on, options) => {
             {bgRows}
             <Text dimColor>{s.kit} · {kitActive} active of {kitRows.length}</Text>
             {kitText}
+            {kitAvailText}
           </Box>
         )}
       </Box>
