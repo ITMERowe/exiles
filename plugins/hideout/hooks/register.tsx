@@ -364,7 +364,7 @@ export const usageSvg = (ws: readonly UsageWindow[], W: number, at: number): str
     const resetW = reset ? Math.round(textWidth(reset, 11) + 8) : 0
     const barW = Math.max(40, seg - nameW - resetW)
     return `<text class="s" x="${x}" y="${H / 2 + 4.5}" font-family="${FONT}" font-size="11" font-weight="600" letter-spacing=".4">${name}</text>
-<g transform="translate(${x + nameW},${(H - BAR_H) / 2})">${barGroup(`u-${w.kind}`, barW, BAR_H, left / 100, color, `${left}% left`)}</g>
+<g transform="translate(${x + nameW},${(H - BAR_H) / 2})">${barGroup(`u-${w.kind}`, barW, BAR_H, left / 100, color, `${left}%`)}</g>
 ${reset ? `<text class="m" x="${x + seg}" text-anchor="end" y="${H / 2 + 4.5}" font-family="${FONT}" font-size="11" font-variant-numeric="tabular-nums">${reset}</text>` : ''}`
   })
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
@@ -2433,7 +2433,7 @@ export const register: Register = (on, options) => {
     const cols = e.props.bodyColumns
     const titleW = Math.max(8, Math.min(30, (f?.title.length ?? 5) + 2, Math.floor(cols / 3)))
     const width = Math.max(6, Math.min(40, cols - titleW - 32))
-    const usageW = Math.max(4, Math.floor((cols - 8) / Math.max(1, ws.length)) - 23)
+    const usageW = Math.max(4, Math.floor((cols - 8) / Math.max(1, ws.length)) - 18)
     return (
       <Box flexDirection="column">
         {!f && !ws.length && <Box flexDirection="row">{crewButton}</Box>}
@@ -2459,7 +2459,7 @@ export const register: Register = (on, options) => {
                 <Text key={`w-${w.kind}`}>
                   <Text dimColor>{windowName(w.kind)} </Text>
                   <Text color={color}>{blocks(left / 100, usageW)}</Text>
-                  <Text bold> {left}% left</Text>
+                  <Text bold> {left}%</Text>
                   <Text dimColor>{until && ` ↻ ${until}`}</Text>
                 </Text>
               )
