@@ -85,8 +85,8 @@ test('desktop: a task is a card with its crab and no call toggle', async ($, on)
   await $.tool.call({ tool: 'Read', file_path: '/repo/hooks/register.tsx' } as never)
   const ui = await $.ui.mount({ plugin: 'hideout', surface: 'desktop', component: 'Pane', requestId: 'hideout-agents', props: pane })
   const task = async (n: number) => (await ui.findAll({ type: 'Svg' })).find(el => String(el.props.alt).startsWith(`Task ${n}:`))
-  // A card as tall as an agent row with no bar, its status in the alt.
-  expect((await task(1))?.props.height).toBe(44)
+  // One short line, shorter than an agent's card.
+  expect((await task(1))?.props.height).toBe(28)
   expect(String((await task(2))?.props.alt)).toContain('Task 2: Later')
   // No call toggle and no call list: the main session's calls are not listed under its tasks.
   expect(await ui.find({ key: 'calls-task-0' })).toBeFalsy()

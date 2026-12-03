@@ -1005,19 +1005,21 @@ const bgSvg = (W: number, t: BgTask, at: number): string => {
 
 // A step of the app's task list (update_plan).
 const TASK_TINT = '#7FA7D9'
-const taskSvg = (W: number, t: Task, n: number, total: number): string =>
-  workRowSvg(W, {
-    // A smaller crab than an agent's, so a task reads as a task.
-    crab: crab(5, ROW_CRAB_Y + 2, 'other', t.status === 'pending', t.status === 'in_progress', 0.7, false, TASK_TINT),
-    title: t.content,
-    tag: 'task',
-    color: TASK_TINT,
-    meta: `${n}/${total}`,
-    stats: '',
-    fill: null,
-    status: t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'running' : 'planned',
-    dim: t.status === 'pending',
-  })
+// A task is one short line, unlike an agent's card: a small crab, the text, its number and status mark.
+const TASK_H = 28
+const taskSvg = (W: number, t: Task, n: number, total: number): string => {
+  const num = `${n}/${total}`
+  const textW = W - 30 - textWidth(num, 11) - 34
+  return svg(
+    W,
+    TASK_H,
+    `${crab(8, 5, 'other', t.status === 'pending', t.status === 'in_progress', 0.5, false, TASK_TINT)}
+<text class="${t.status === 'pending' ? 's' : 't'}" x="30" y="18" font-family="${FONT}" font-size="12">${xml(fitText(t.content, 12, textW))}</text>
+<text class="s" x="${W - 24}" y="18" text-anchor="end" font-family="${FONT}" font-size="11" font-variant-numeric="tabular-nums">${num}</text>
+${statusMark(W - 10, 14, t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'running' : 'planned', TASK_TINT)}
+<line class="ln" x1="0" y1="${TASK_H - 0.5}" x2="${W}" y2="${TASK_H - 0.5}"/>`,
+  )
+}
 
 // --- Live work: how long the main session counts as working after its last action, and the glyph per kind of work.
 const LIVE = '#E0B34A'
@@ -2144,7 +2146,7 @@ export const register: Register = (on, options) => {
       const bgRow = (t: BgTask) => row(`bg-${t.id}`, () => bgSvg(colW, t, nowAt), `${t.kind}: ${t.label}, ${statusWord(t.status)}`)
       // A task is a card with its crab, like an agent row, without the tool-call toggle.
       const taskRow = (t: Task, i: number): Row =>
-        row(`task-${i}`, () => taskSvg(colW, t, i + 1, taskList.length), `Task ${i + 1}: ${t.content}, ${statusWord(t.status)}`)
+        row(`task-${i}`, () => taskSvg(colW, t, i + 1, taskList.length), `Task ${i + 1}: ${t.content}, ${statusWord(t.status)}`, [], TASK_H)
       // A step handed to a subagent whose description is the step's text shows as that agent's row (its type and model), not twice.
       const handed = new Set([...running, ...finished].map(a => norm(a.description)))
       const tasksAt = (st: TaskStatus) =>
