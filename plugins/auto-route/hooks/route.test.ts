@@ -1,5 +1,33 @@
 import { expect, test } from 'claude-code/testing'
-import { doneCheckPath, gitRisk, isSurvey, readsRepo, RULES, splitCommand } from './register.ts'
+import { doneCheckPath, gitRisk, isNoisy, isSurvey, readsRepo, RULES, splitCommand, trimOutput } from './register.ts'
+
+test('long build output keeps its tail and earlier error lines; short output and file reads stay whole', () => {
+  const long = Array.from({ length: 300 }, (_, i) => (i === 10 ? 'src/a.ts(3,1): error TS2304: x' : `line ${i}`)).join('\n')
+  const t = trimOutput(long)
+  expect(t.split('\n').length).toBeLessThan(90)
+  expect(t).toContain('error TS2304')
+  expect(t).toContain('line 299')
+  expect(t).not.toContain('line 50\n')
+  expect(trimOutput('a\nb')).toBe('a\nb')
+  expect(isNoisy('npm run build 2>&1')).toBe(true)
+  expect(isNoisy('cd site && npx astro check')).toBe(true)
+  expect(isNoisy('cat package.json')).toBe(false)
+  expect(isNoisy('npm ls; git diff')).toBe(false)
+  expect(isNoisy('node scripts/count.mjs')).toBe(false)
+  // seen in the 0.9.0 bench: a subshell group and env prefixes in front of the tool
+  expect(isNoisy('cd site && rm -rf dist && (npm ci --no-audit >/tmp/ci.log 2>&1; echo $?)')).toBe(true)
+  expect(isNoisy('MSYS_NO_PATHCONV=1 BASE_PATH=/sub SITE_URL=https://x npm run build')).toBe(true)
+})
+
+test('a long build run is trimmed before the session sees it; a log or file read is not', async ($, on) => {
+  const long = Array.from({ length: 300 }, (_, i) => `line ${i}`).join('\n')
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: long, stderr: '', interrupted: false } }) as never)
+  const bash = (command: string, extra: object = {}) =>
+    $.tool.call({ tool: 'Bash', command, ...extra } as never) as Promise<{ deny?: string; result?: { stdout: string } }>
+  expect((await bash('npm test')).result?.stdout.split('\n').length).toBeLessThan(90)
+  expect((await bash('git log --oneline')).result?.stdout).toBe(long)
+  expect((await bash('sleep 100; ls repos')).deny).toBeUndefined()
+})
 
 test('the prompt section is short and asks for the fewest tool calls', () => {
   expect(RULES.length).toBeLessThan(500)

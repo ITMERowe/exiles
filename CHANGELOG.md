@@ -3,6 +3,13 @@
 Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-03
+### auto-route 0.9.0: trimmed build logs, agents sized to the survey
+- `plugins/auto-route/hooks/register.ts`: a `tool.call` hook on Bash and PowerShell, in every session, trims the output of build, test and install commands (`npm`, `npx`, `pnpm`, `yarn`, `bun`, `dotnet`, `cargo`, `go build|test|vet`, `make`, `gradle`, `mvn`, `tsc`, `eslint`, `vitest`, `jest`, `pytest`, `pip install`) over 120 lines to the last 80 lines plus up to 40 earlier error or warning lines, with a one-line marker. The tool is matched after a leading `(` and `VAR=value` prefixes. A command that also reads a file (`cat`, `sed`, `head`, `git diff|show|log`, ...) is left whole. Why: cost tracks cached context re-read (r = 0.93 in the 2026-12-03 bench), and every log line is re-read on every later call; a live probe confirmed a plugin hook can rewrite a tool result.
+- A sleep-polling block was tried and dropped: in two bench runs the main session slept while waiting for its explore agents, a refusal per sleep added 3–5 turns, and the variants slipped past a once-per-command refusal.
+- Same file: the survey gate's refusal asks for one explore agent per ~3 repos (at most 3), not "up to 3". Why: every run spawned 3 agents whatever the survey's size.
+- `hooks/route.test.ts`: two tests (trim rules, and the hook trimming a build but not a log read); 14 pass. `.claude-plugin/plugin.json`: 0.9.0. `README.md`: the trim hook and the agent count.
+
+## 2026-12-03
 ### hideout 3.5.1: band fills its row
 - `plugins/hideout/hooks/register.tsx`: the desktop band's width reserve drops 40 px (the extra gap and padding allowance), so the usage bars run closer to the button instead of leaving empty space on the right.
 

@@ -68,6 +68,29 @@ const TEXT_ONLY = /^(echo|printf|grep|egrep|rg|findstr|select-string|write-(outp
 /** True for a Bash command that clones a repo or fetches its files. */
 export const readsRepo = (command: string): boolean => splitCommand(command).some(c => !TEXT_ONLY.test(c) && CLONE.test(c))
 
+// Build, test and install tools: long logs, mostly noise, re-read on every later call. A command that also reads a file is left whole.
+const NOISY = /^(npm|pnpm|yarn|npx|bun|dotnet|cargo|go\s+(build|test|vet)|make|gradlew?|mvn|tsc|eslint|vitest|jest|pytest|pip3?\s+install)\b/i
+const READS = /^(cat|type|get-content|gc|sed|head|tail|less|more|git\s+(diff|show|log|blame))\b/i
+const ERROR_LINE = /\b(error|errors|fail(ed|ure|ures)?|exception|panic|traceback|warn(ing)?)\b|ERR!|✗|×/i
+const KEEP_LINES = 120
+const TAIL = 80
+
+/** True for a build, test or install command whose output may be trimmed. */
+export const isNoisy = (command: string): boolean => {
+  // `(npm ci ...` and `BASE_PATH=/sub npm run ...` start with the tool once the group and env prefixes are dropped.
+  const parts = splitCommand(command).map(c => c.replace(/^[(\s]*(\w+=\S*\s+)*/, ''))
+  return parts.some(c => NOISY.test(c)) && !parts.some(c => READS.test(c))
+}
+
+/** Output over KEEP_LINES lines keeps its last TAIL lines and up to 40 earlier error or warning lines. */
+export const trimOutput = (text: string): string => {
+  const lines = text.split('\n')
+  if (lines.length <= KEEP_LINES) return text
+  const cut = lines.slice(0, -TAIL)
+  const flagged = cut.filter(l => ERROR_LINE.test(l)).slice(0, 40)
+  return [`[auto-route: ${cut.length} earlier lines cut, ${flagged.length} error or warning lines kept]`, ...flagged, '[...]', ...lines.slice(-TAIL)].join('\n')
+}
+
 // Git moves the house rules forbid unless the user asked. A secret never goes through; the rest is refused once per exact command,
 // so the model must stop and either ask or, when the user already asked, rerun it.
 const GIT_RISK: [RegExp, string, boolean][] = [
@@ -120,7 +143,7 @@ export const register: Register = (on, options) => {
     return next(e)
   })
   // Subagent calls carry an agentId; the main session's do not.
-  const DENY = 'auto-route: this is a survey of several repos. Spawn up to 3 `auto-route:explore` agents now, in one message, with model "haiku" and the repo URLs (group small repos); they clone and read, you do not. Then continue with work that does not need their reports.'
+  const DENY = 'auto-route: this is a survey of several repos. Spawn one `auto-route:explore` agent per ~3 repos (at most 3) now, in one message, with model "haiku" and the repo URLs; they clone and read, you do not. Then continue with work that does not need their reports.'
   for (const tool of ['Bash', 'PowerShell'])
     on('tool.call', { tool }, ($, e, next) => {
       if (!gated || e.agentId || !readsRepo(e.command) || ++refused > 2) return next(e)
@@ -136,6 +159,15 @@ export const register: Register = (on, options) => {
         warned.add(e.command)
         return { deny: `auto-route: ${risk.why}.${risk.absolute ? '' : ' Run it only if the user asked; if they did, run the same command again.'}` }
       })
+  // Long build and test logs are trimmed before any session sees them; the hook can rewrite a result (probed live, 0.9.0).
+  for (const tool of ['Bash', 'PowerShell'])
+    on('tool.call', { tool }, async ($, e, next) => {
+      const r = await next(e)
+      const res = (r as { result?: { stdout?: unknown; stderr?: unknown } }).result
+      if (!res || typeof res !== 'object' || !isNoisy(e.command)) return r
+      const trim = (v: unknown) => (typeof v === 'string' ? trimOutput(v) : v)
+      return { ...r, result: { ...res, stdout: trim(res.stdout), stderr: trim(res.stderr) } } as typeof r
+    })
   on('tool.call', { tool: 'WebFetch' }, ($, e, next) => {
     if (!gated || e.agentId || !readsRepo(String(e.url)) || ++refused > 2) return next(e)
     return { deny: DENY }
