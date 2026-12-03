@@ -35,25 +35,21 @@ test('desktop: the Finished section draws its newest 30 rows and counts the rest
   expect(alts.some(a => a.startsWith('Job 1:') || a.startsWith('Job 2:'))).toBe(false)
 })
 
-test('desktop: a task row with tool calls lists them when its toggle is pressed', async ($, on) => {
+test('desktop: a task is a one-line row with its status glyph, as in the terminal', async ($, on) => {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   mock.clock(on)
   on('tool.call', () => ({ result: 'ok' }) as never)
   await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'Read the code', status: 'in_progress' }, { content: 'Later', status: 'pending' }] } as never)
   await $.tool.call({ tool: 'Read', file_path: '/repo/hooks/register.tsx' } as never)
   const ui = await $.ui.mount({ plugin: 'hideout', surface: 'desktop', component: 'Pane', requestId: 'hideout-agents', props: pane })
-  // The running task has one call; the pending one has none, so no toggle.
-  // The toggle draws its glyph and count; its label names it for a screen reader.
-  const toggle = async () => await ui.find({ key: 'calls-task-0' })
-  expect((await toggle())?.props.label).toBe('1 tool call')
-  expect(String((await toggle())?.children)).toBe('▸ 1')
-  expect(await ui.find({ key: 'calls-task-1' })).toBeFalsy()
-  // Call lines are one-line drawings; their alt text names the call.
-  const callShown = async () => (await ui.findAll({ type: 'Svg' })).some(el => /hooks\/register\.tsx/.test(String(el.props.alt)))
-  expect(await callShown()).toBe(false)
-  await ui.press({ key: 'calls-task-0' })
-  expect(String((await toggle())?.children)).toBe('▾ 1')
-  expect(await callShown()).toBe(true)
+  const task = async (n: number) => (await ui.findAll({ type: 'Svg' })).find(el => String(el.props.alt).startsWith(`Task ${n}:`))
+  // One line high, as a call line is; the glyph tells running from pending.
+  expect((await task(1))?.props.height).toBe(18)
+  expect(String((await task(1))?.props.source)).toContain('◐')
+  expect(String((await task(2))?.props.source)).toContain('○')
+  // No call toggle and no call list: the main session's calls are not listed under its tasks.
+  expect(await ui.find({ key: 'calls-task-0' })).toBeFalsy()
+  expect((await ui.findAll({ type: 'Svg' })).some(el => /hooks\/register\.tsx/.test(String(el.props.alt)))).toBe(false)
 })
 
 test('desktop: no drawing runs in an interactive frame', async ($, on) => {

@@ -55,7 +55,7 @@ Each plugin works alone, so install just one if you like. From a terminal, run t
 | | **auto-route** | **Hideout** |
 |---|---|---|
 | What it does | Sends each job to the cheapest model that can do it | Shows every agent live, as a pixel crab in a tavern |
-| You get | Haiku for search, Sonnet for edits, Opus for risky work | A band above the prompt, plus a crew panel (`/agents-info`) |
+| You get | Haiku for search, reading and test runs, Opus for hard or risky work | A band above the prompt, plus a crew panel (`/agents-info`) |
 
 **Why it works**
 - **Reading goes to Haiku, and a hook makes sure of it.** As a prompt rule, delegation happened in 2 of 4 runs. With the hook, 3 of 3.
@@ -68,16 +68,15 @@ Each plugin works alone, so install just one if you like. From a terminal, run t
 
 ## auto-route
 
-Every session gets a routing table, and every prompt gets a hidden note naming the agent and skills that fit.
+Every session gets two lines on when to delegate, and six agents, each pinned to its model.
 
 | Ask | Goes to |
 |---|---|
-| "where is the login handler?" | `searcher` · Haiku |
+| "where is the login handler?" | `explore` · Haiku |
 | "summarize this post" | `reader` · Haiku |
 | "review the payment migration" | `reviewer` · Opus |
 | "find the root cause of the flaky build" | `heavy` · Opus |
 
-- **Cheap questions.** Plain questions run on Haiku and technical ones on Sonnet, only while that actually saves money.
 - **Opus on call.** `/advisor opus` makes Claude ask Opus at the hard moments, not run on it all day.
 - **Same rules everywhere.** It injects short ADHD-friendly answer rules and workflow rules (skills and voice, repo hygiene) each session, and copies an `Explore` agent into `~/.claude` if missing. Nothing depends on your own `CLAUDE.md`.
 

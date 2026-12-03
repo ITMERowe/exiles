@@ -2,6 +2,17 @@
 
 Code changes, newest first: each file and section, what changed and why.
 
+## 2026-12-03 (uncommitted)
+### auto-route 0.7.0: one short prompt section, every agent pinned, no keyword notes
+- `plugins/auto-route/hooks/register.ts`: the `node:url` import is gone; the done-check path is cut from `import.meta.url` by hand (`doneCheckPath`, Windows `file:///C:/` and POSIX), so `claude plugin validate` passes and `route.test.ts` loads again. `RULES`, `RULES_LITE` and the routing table are replaced by one two-line section (small work stays here, a subagent only for broad searches or long build/test output, fewest tool calls); reply shape and "say what you did not check" are left to caveman and ponytail, and the "never switch /model" line is gone. Removed: the per-prompt row and skill notes (`routeFor`, `isReadOnly`, `routeNote`, `SKILLS`, `skillsFor`), the survey checklist note, and the question model switch (`isQuestion`, `modelFor`, the classify call and the `turn.*` hooks). `ROUTES` is now an agent-to-model map and `agent.spawn` pins every agent to it (heavy and reviewer opus, fable fable, the rest haiku), still not over a model the caller named or a fork. The survey gate lifts on any agent type ending in `explore` (the built-in `Explore` too). The git gate lets `git add .env.example`, `.env.sample` and `.env.template` through; `.env` and `.env.local` are still refused. Why: the table, notes and switch cost context on every session and prompt for routing the agent descriptions already give.
+- `plugins/auto-route/agents/`: `editor.md` deleted; `searcher.md` merged into `explore.md` (description covers "where is X", "what calls Y"); the "ponytail way" blocks are gone from `heavy.md`, `fable.md` and `reviewer.md` (ponytail owns them). `hooks/agents.test.mjs`: 6 agents.
+- `plugins/auto-route/.claude-plugin/plugin.json`: 0.7.0, `haikuUpTo` and `sonnetUpTo` removed, new description. `.claude-plugin/marketplace.json`, `README.md`, `plugins/auto-route/README.md`: describe the section, six agents and the gate; the question-switch and keyword-note text is gone.
+- `plugins/auto-route/hooks/route.test.ts`: tests for removed code deleted; kept the section id, model pin, survey gate and git tests; added the section length and text, the house section's done-check path, `doneCheckPath`, the built-in `Explore` lifting the gate, and the env-template cases. Tests: `claude plugin test` 12 pass; `node --test` on the `.test.mjs` files passes.
+
+## 2026-12-02 (uncommitted)
+### auto-route: route.test.ts syntax fix
+- `plugins/auto-route/hooks/route.test.ts` (line 246): the Co-Authored-By test held a raw line break inside a single-quoted string ("Unterminated string literal"); now `\n\n`. Why: the file did not parse. Still cannot load under `claude plugin test` ("cannot import node:url", known). hideout 55 pass; `agents.test.mjs` and `done-check.test.mjs` 5 pass.
+
 ## 2026-11-25
 ### auto-route 0.6.1: no Claude attribution in commits or PRs
 - `plugins/auto-route/hooks/register.ts` (`GIT_RISK`): a command carrying a `Co-Authored-By` line naming Claude or Anthropic, or a "Generated with [Claude Code]" line, is refused outright (with `houseRules: on`, same gate as the other git rules). `hooks/house.ts`: one rule line. `.claude-plugin/plugin.json`: 0.6.1. Why: the trailer makes Claude a contributor on GitHub. Test added to `route.test.ts`, spot-checked with node.

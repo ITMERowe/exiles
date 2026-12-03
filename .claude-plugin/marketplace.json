@@ -13,7 +13,7 @@
     {
       "name": "auto-route",
       "source": "./plugins/auto-route",
-      "description": "Adds a routing note to each prompt: reading a guide or post goes to the Haiku reader, and the skills that fit the ask are named."
+      "description": "Routes subagent work: one short prompt section on when to delegate, and six agents, each pinned to its model."
     }
   ]
 }
