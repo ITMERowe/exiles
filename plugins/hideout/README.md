@@ -28,6 +28,7 @@ Your crew's hideout in Claude Code. A plugin with two parts: a band above the pr
 
 - `mcp__hideout__progress`: the main session reports the plan, its phase and the accepted tasks. A call from a subagent is ignored, so a worker cannot rename, finish or reset the plan.
 - `mcp__hideout__step`: a worker reports its own steps (`done`, `total`, `note`), which fill its progress bar. A worker that doesn't report shows no bar.
+- Stale-plan nudge: when the app's task list has a step in progress and more pending, and the main session makes 15 tool calls without `update_plan` (or `wrap_up`), the 15th call's result carries one line asking the model to advance the plan. Once per plan change; subagent calls do not count.
 
 The `crew-legend` skill explains what each part of the band and panel means.
 
