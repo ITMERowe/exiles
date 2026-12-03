@@ -3,6 +3,10 @@
 Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-03
+### hideout 3.4.1: pane titled Hideout
+- `plugins/hideout/hooks/register.tsx`: the crew pane's title is `Hideout`, not `Agents`; the band button reads `▸ Hideout` when idle, not `▸ crew`; the crew card inside keeps `Agents`. The desktop band row has 2 columns of right padding (and the width reserve grows 16 px) so the button no longer sits on the edge. `.claude-plugin/plugin.json`: 3.4.1.
+
+## 2026-12-03
 ### auto-route 0.8.0, hideout 3.4.0: a skill each
 - `plugins/auto-route/skills/route-check/SKILL.md`: says which agent and model a task goes to, from the `ROUTES` pins and the survey gate. `plugins/hideout/skills/crew-legend/SKILL.md`: explains the band and crew panel. Versions bumped. Why: the desktop app's Skills filter lists only plugins that ship a skill, so neither plugin showed there.
 - `plugins/hideout/hooks/register.tsx`: the Skills & plugins card lists every plugin the session loaded (engine state `plugins`: user, project, local, managed, `--plugin-dir`; built-in, disabled and failed ones left out; settings `enabledPlugins` only where the host serves no list) and every skill the model is offered (`$.session.usage({ breakdown: 'summary' })` skill listing: plugin, `~/.claude/skills`, project `.claude/skills`, MCP, synced; built-in left out), refreshed at SessionStart and each prompt (`refreshKit`, new `skills` state). Active ones keep their cards, used ones their chips; ones not used yet sit dimmed under an `Available` section that starts folded past 8, on desktop and terminal alike (`folded`/`fold` moved out of the desktop branch). A plugin's namesake skill (`p:p`) is not listed twice. `types/index.d.ts`: `skills`. Why: the card showed only what had been used so far plus settings plugins. Tests: `fold.test.ts` one test added; 57 pass. Gap: skills past the listing's token budget are not in it.

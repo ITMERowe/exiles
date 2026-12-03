@@ -30,7 +30,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
     const ui = await $.ui.mount({ plugin: PLUGIN, surface, component: 'AbovePrompt', props: band })
     // Two planned tasks, none started: nothing runs, so the crew button just names the crew.
-    expect((await ui.find({ key: 'hideout-agents' }))?.props.label).toBe('▸ crew')
+    expect((await ui.find({ key: 'hideout-agents' }))?.props.label).toBe('▸ Hideout')
 
     await $.tool.call({ tool: PROGRESS, done: 1 } as never)
     expect(opened).toEqual(['hideout-agents'])
@@ -49,7 +49,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(reported).toMatchObject({ result: 'ok: Tasks 0/200' })
 
     const bar = await $.ui.mount({ plugin: PLUGIN, surface, component: 'AbovePrompt', props: band })
-    expect((await bar.find({ key: 'hideout-agents' }))?.props.label).toBe('▸ crew')
+    expect((await bar.find({ key: 'hideout-agents' }))?.props.label).toBe('▸ Hideout')
 
     const ui = await $.ui.mount({ plugin: PLUGIN, surface, component: 'Pane', requestId: 'hideout-agents', props: pane })
     // The desktop heading is a fold button; the Agents card grows to hold all 200 planned rows and the pane scrolls.
