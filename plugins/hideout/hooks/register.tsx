@@ -72,7 +72,7 @@ type ProgressInput = {
 // Strings
 
 const STRINGS = {
-  pane: 'Agents',
+  pane: 'Hideout',
   collapse: 'Collapse',
   expand: 'Expand',
   running: 'Running',
