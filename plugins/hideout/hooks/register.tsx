@@ -83,7 +83,8 @@ const STRINGS = {
   failed: 'error',
   after: 'after',
   tokensWord: 'tokens',
-  crew: 'crew',
+  crew: 'Hideout',
+  agents: 'Agents',
   isRunning: 'running',
   isFinished: 'finished',
   isPlanned: 'planned',
@@ -2236,7 +2237,7 @@ export const register: Register = (on, options) => {
       const crewCount = list.length
       const left = (
         <Box key="col-crew" flexDirection="column" width={isTwoCol ? '50%' : undefined} flexShrink={0} paddingRight={isTwoCol ? 1 : 0}>
-          {listCard('crew', s.pane, crewCount ? String(crewCount) : '', crewItems, crewH, colW)}
+          {listCard('crew', s.agents, crewCount ? String(crewCount) : '', crewItems, crewH, colW)}
         </Box>
       )
       const right = (
