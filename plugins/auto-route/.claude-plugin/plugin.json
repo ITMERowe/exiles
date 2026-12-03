@@ -1,6 +1,6 @@
 {
   "name": "auto-route",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Routes Claude Code subagent work: one short prompt section on when to delegate, and six agents, each pinned to its model.",
   "author": {
     "name": "ITMERowe"

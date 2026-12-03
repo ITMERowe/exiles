@@ -2,6 +2,10 @@
 
 Code changes, newest first: each file and section, what changed and why.
 
+## 2026-12-03
+### auto-route 0.8.0, hideout 3.4.0: a skill each
+- `plugins/auto-route/skills/route-check/SKILL.md`: says which agent and model a task goes to, from the `ROUTES` pins and the survey gate. `plugins/hideout/skills/crew-legend/SKILL.md`: explains the band and crew panel. Versions bumped. Why: the desktop app's Skills filter lists only plugins that ship a skill, so neither plugin showed there.
+
 ## 2026-12-03 (uncommitted)
 ### hideout 3.3.0: clearer panel and band
 - `plugins/hideout/hooks/register.tsx`: the desktop main row shows session totals (`ctx N% · ≈$X · Nk tokens · m:ss`; main context from the new `Split.context`, set in `addRequest`); the usage pill reads `N% left` and the reset `↻ ...`; the agent bar is progress only (grey context fallback removed) and the duplicate context tokens are gone; rows with no tier take `modelTint` and the bare type (`bareType`, `lookOf`); tasks are one-line `callSvg` rows (`taskSvg`, `TASK_TINT`, `taskCalls` deleted, so task call lists are gone); the Agents count is agents only; the crew button reads `▸ N running` or `▸ crew`; the flow row drops its percent; the tavern slate shows from one agent out. `types/index.d.ts`: `Split.context`. `.claude-plugin/plugin.json`: 3.3.0. Why: the panel and band repeated numbers, hid main-session context on desktop and gave auto-route rows an empty grey bar. Tests: `fold.test.ts` and `register.test.ts` updated, one test added; 56 pass. Not seen on screen; the `% left` pill overflows at 220 px band width.
