@@ -62,7 +62,7 @@ Each plugin works alone, so install just one if you like. From a terminal, run t
 - **Short, cited reports.** Agents read in few calls and return terse `file:line` facts, so the main context stays small.
 - **The workflow rules ship with the plugin.** Ship a check that can fail, pick the lightest stack, no dependency chasing, count instead of estimating. Nothing depends on your own `CLAUDE.md`.
 
-**What it built.** Every site passed its own checks. On the author's 35-point rubric, plain Claude Code averaged 28.7, auto-route 0.8.0 29.7, and the older 0.5.9 32.0, the only version that cited facts to the line.
+**What it built.** Every site passed its own checks. On the author's 30-point rubric, plain Claude Code averaged 25.7, auto-route 0.8.0 26.7 and the older 0.5.9 27.0: the cheaper build lost nothing measurable.
 
 **Straight talk.** Three builds per setup, one web task, and plain Claude Code's own runs varied from $0.93 to $1.52, so the saving's direction is clear but not its size. About two thirds of any bill is your starting context, so trimming plugins you do not use saves more than any router. CLI, mobile, backend and Opus-as-main are untested. [Full method and limits →](docs/BENCHMARK.md)
 

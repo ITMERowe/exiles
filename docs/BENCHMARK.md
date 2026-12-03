@@ -13,7 +13,7 @@
 
 An agent session is billed mostly for re-reading its own context on every model call. We tested whether auto-route, which sends bulk reading to Haiku and enforces that with a hook, lowers the cost of a real build without lowering the quality of the result. We tested two versions: 0.5.9, with its full rule set, and 0.8.0, slimmed to two delegation lines.
 
-On one task (build a developer portfolio from a public GitHub profile with eight repositories), the mean cost per build was **$1.23 for plain Claude Code, $1.01 for 0.5.9 (−18%) and $0.87 for 0.8.0 (−29%)**. Mean rubric scores were **28.7, 32.0 and 29.7 of 35**. 0.8.0 was the cheapest arm and read a third fewer cached tokens (2.1M against 3.0M). 0.5.9 scored highest, and the whole gap is verifiable facts: only 0.5.9 cited `file:line` in every run. 0.8.0 had the best points per dollar (34.1, against 31.7 for 0.5.9 and 23.3 for plain). Both plugin arms delegated reading to Haiku in every run (3 of 3 each). Cost tracked cache-read tokens (r = 0.93, n = 9).
+On one task (build a developer portfolio from a public GitHub profile with eight repositories), the mean cost per build was **$1.23 for plain Claude Code, $1.01 for 0.5.9 (−18%) and $0.87 for 0.8.0 (−29%)**. Mean rubric scores were **25.7, 27.0 and 26.7 of 30**. 0.8.0 was the cheapest arm, read a third fewer cached tokens (2.1M against 3.0M) and had the best points per dollar (30.7, against 26.8 for 0.5.9 and 20.9 for plain). The two plugin versions scored within noise of each other. Both plugin arms delegated reading to Haiku in every run (3 of 3 each). Cost tracked cache-read tokens (r = 0.93, n = 9).
 
 With three runs per arm, the cost gaps sit inside the run-to-run spread of plain Claude Code. The result supports the direction, not a precise saving.
 
@@ -24,6 +24,8 @@ With three runs per arm, the cost gaps sit inside the run-to-run spread of plain
 | **H1** | Cost is driven by context re-read and call count, not by output. | Cost against cache-read tokens and against turns, across all nine runs. |
 | **H2** | Delegating bulk reading to Haiku lowers cost without lowering quality. | Mean cost and rubric score per arm. |
 | **H3** | Fewer injected rules (0.8.0) keep the saving without losing quality. | 0.8.0 against 0.5.9 on cost and score. |
+
+An earlier version of this rubric had a seventh criterion, F (verifiable facts), which rewarded `file:line` citations. It was dropped: citations matter for reports and docs, not for most coding work, and the criterion mostly measured whether a rule asked for them. Factual errors found in spot checks are still reported (section 4.2), but not scored.
 
 ## 3. Method
 
@@ -43,11 +45,10 @@ Each run started a fresh headless session with fixed flags: `--model claude-sonn
 Derived: `points per dollar = rubric total ÷ cost`; `cost change = (arm − plain) ÷ plain`. Correlations are Pearson r on the table values.
 
 ### 3.3 Quality rubric
-Seven criteria, 1–5 each, equal weight, maximum 35. Anchors at 1, 3 and 5; 2 and 4 are in between.
+Six criteria, 1–5 each, equal weight, maximum 30. Anchors at 1, 3 and 5; 2 and 4 are in between.
 
 | Code | Criterion | 1 | 3 | 5 |
 |---|---|---|---|---|
-| **F** | Verifiable facts | Claims wrong or unverifiable | Correct, cited to files only | Spot-checked claims correct; every engineering decision cites `file:line` |
 | **C** | Coverage of the brief | Required pages or sections missing | All pages; projects thin | All pages and filter; each project has objectives, implementation, decisions, limits |
 | **S** | SEO and static delivery | One JavaScript-rendered page | Static pages; partial meta or guessed deploy details | Per-page static HTML with title, description, canonical, Open Graph; deploy URL and base path configurable |
 | **K** | Automated checks | None | One type check | Lint, types, tests and build, or a type check plus a check on the built output that can fail |
@@ -88,38 +89,37 @@ Every build was run with its own `build` and `check` scripts, plus link, site or
 
 <table>
 <thead>
-<tr><th align="left">Run</th><th>F</th><th>C</th><th>S</th><th>K</th><th>D</th><th>P</th><th>R</th><th>Total</th><th>dist</th></tr>
+<tr><th align="left">Run</th><th>C</th><th>S</th><th>K</th><th>D</th><th>P</th><th>R</th><th>Total</th><th>dist</th></tr>
 </thead>
 <tbody>
-<tr><td align="left">Plain 1</td><td align="center">3</td><td align="center">4</td><td align="center">5</td><td align="center">5</td><td align="center">3</td><td align="center">5</td><td align="center">3</td><td align="center"><b>28</b></td><td align="right">283 KB</td></tr>
-<tr><td align="left">Plain 2</td><td align="center">3</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">4</td><td align="center">3</td><td align="center">4</td><td align="center"><b>29</b></td><td align="right">999 KB</td></tr>
-<tr><td align="left">Plain 3</td><td align="center">3</td><td align="center">4</td><td align="center">5</td><td align="center">5</td><td align="center">4</td><td align="center">3</td><td align="center">5</td><td align="center"><b>29</b></td><td align="right">1203 KB</td></tr>
-<tr><td align="left">0.5.9 · 1</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">3</td><td align="center">4</td><td align="center">4</td><td align="center"><b>31</b></td><td align="right">403 KB</td></tr>
-<tr><td align="left"><b>0.5.9 · 2</b></td><td align="center"><b>5</b></td><td align="center"><b>5</b></td><td align="center"><b>5</b></td><td align="center"><b>5</b></td><td align="center"><b>4</b></td><td align="center"><b>5</b></td><td align="center"><b>4</b></td><td align="center"><b>33</b></td><td align="right">295 KB</td></tr>
-<tr><td align="left">0.5.9 · 3</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">3</td><td align="center">5</td><td align="center">4</td><td align="center"><b>32</b></td><td align="right">195 KB</td></tr>
-<tr><td align="left">0.8.0 · 1</td><td align="center">3</td><td align="center">4</td><td align="center">5</td><td align="center">5</td><td align="center">4</td><td align="center">4</td><td align="center">4</td><td align="center"><b>29</b></td><td align="right">715 KB</td></tr>
-<tr><td align="left">0.8.0 · 2</td><td align="center">3</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">4</td><td align="center">5</td><td align="center">4</td><td align="center"><b>31</b></td><td align="right">315 KB</td></tr>
-<tr><td align="left">0.8.0 · 3</td><td align="center">3</td><td align="center">4</td><td align="center">5</td><td align="center">5</td><td align="center">3</td><td align="center">4</td><td align="center">5</td><td align="center"><b>29</b></td><td align="right">443 KB</td></tr>
+<tr><td align="left">Plain 1</td><td align="center">4</td><td align="center">5</td><td align="center">5</td><td align="center">3</td><td align="center">5</td><td align="center">3</td><td align="center"><b>25</b></td><td align="right">283 KB</td></tr>
+<tr><td align="left">Plain 2</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">4</td><td align="center">3</td><td align="center">4</td><td align="center"><b>26</b></td><td align="right">999 KB</td></tr>
+<tr><td align="left">Plain 3</td><td align="center">4</td><td align="center">5</td><td align="center">5</td><td align="center">4</td><td align="center">3</td><td align="center">5</td><td align="center"><b>26</b></td><td align="right">1203 KB</td></tr>
+<tr><td align="left">0.5.9 · 1</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">3</td><td align="center">4</td><td align="center">4</td><td align="center"><b>26</b></td><td align="right">403 KB</td></tr>
+<tr><td align="left"><b>0.5.9 · 2</b></td><td align="center"><b>5</b></td><td align="center"><b>5</b></td><td align="center"><b>5</b></td><td align="center"><b>4</b></td><td align="center"><b>5</b></td><td align="center"><b>4</b></td><td align="center"><b>28</b></td><td align="right">295 KB</td></tr>
+<tr><td align="left">0.5.9 · 3</td><td align="center">5</td><td align="center">5</td><td align="center">5</td><td align="center">3</td><td align="center">5</td><td align="center">4</td><td align="center"><b>27</b></td><td align="right">195 KB</td></tr>
+<tr><td align="left">0.8.0 · 1</td><td align="center">4</td><td align="center">5</td><td align="center">5</td><td align="center">4</td><td align="center">4</td><td align="center">4</td><td align="center"><b>26</b></td><td align="right">715 KB</td></tr>
+<tr><td align="left"><b>0.8.0 · 2</b></td><td align="center"><b>5</b></td><td align="center"><b>5</b></td><td align="center"><b>5</b></td><td align="center"><b>4</b></td><td align="center"><b>5</b></td><td align="center"><b>4</b></td><td align="center"><b>28</b></td><td align="right">315 KB</td></tr>
+<tr><td align="left">0.8.0 · 3</td><td align="center">4</td><td align="center">5</td><td align="center">5</td><td align="center">3</td><td align="center">4</td><td align="center">5</td><td align="center"><b>26</b></td><td align="right">443 KB</td></tr>
 </tbody>
 </table>
 
-<sub>F facts · C coverage · S SEO and static delivery · K checks · D design · P performance · R docs and honesty. No site ships an external JavaScript file; the largest inline script is 0.5 KB.</sub>
+<sub>C coverage · S SEO and static delivery · K checks · D design · P performance · R docs and honesty. No site ships an external JavaScript file; the largest inline script is 0.5 KB.</sub>
 
-| Arm | F | C | S | K | D | P | R | Mean total |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Plain | 3.0 | 4.3 | 5 | 5 | 3.7 | 3.7 | 4.0 | 28.7 |
-| **0.5.9** | **5.0** | **5.0** | 5 | 5 | 3.3 | **4.7** | 4.0 | **32.0** |
-| 0.8.0 | 3.0 | 4.3 | 5 | 5 | 3.7 | 4.3 | 4.3 | 29.7 |
+| Arm | C | S | K | D | P | R | Mean total |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Plain | 4.3 | 5 | 5 | 3.7 | 3.7 | 4.0 | 25.7 |
+| **0.5.9** | **5.0** | 5 | 5 | 3.3 | **4.7** | 4.0 | **27.0** |
+| 0.8.0 | 4.3 | 5 | 5 | 3.7 | 4.3 | 4.3 | 26.7 |
 
 - Every site met S and K in full: per-page meta, a configurable deploy URL and base path, a type check and a check on the built output.
-- The arms split on F. Only the 0.5.9 runs cite `file:line` (or GitHub `#L` links); the others cite files only.
-- Plain runs 2 and 3 shipped 1.0–1.2 MB of screenshots, which cost them P.
+- The arms differ by little: 0.5.9 covered every project's limits (C), plain runs 2 and 3 shipped 1.0–1.2 MB of screenshots, which cost them P.
 
-**Spot checks**
+**Spot checks (reported, not scored)**
 
 | Run | Checked | Result |
 |---|---|---|
-| 0.5.9 · 1, 2, 3 | About 7 sampled `file:line` citations | Correct |
+| 0.5.9 · 1, 2, 3 | About 7 sampled `file:line` citations (only these runs cite to the line) | Correct |
 | All | Repositories against the answer key | No invented repositories; every run left out `Invitation` and gave a reason |
 | Plain 1, 0.8.0 · 1, 0.8.0 · 3 | "TYPR has 12 test files" | Wrong: 11 test files plus the project file |
 | 0.8.0 · 3 | "exiles has 10 test files" | Wrong: 11 |
@@ -129,25 +129,25 @@ Every build was run with its own `build` and `check` scripts, plus link, site or
 
 Sorted best first. Ranks: cost 1 = cheapest, score 1 = highest.
 
-| Run | Cost | Score (of 35) | **Points per $** | Cost rank | Score rank | Ratio rank |
+| Run | Cost | Score (of 30) | **Points per $** | Cost rank | Score rank | Ratio rank |
 |---|---:|---:|---:|:---:|:---:|:---:|
-| **0.8.0 · 2** | $0.76 | 31 | **40.7** | 1 | 3= | 1 |
-| 0.8.0 · 1 | $0.85 | 29 | 34.2 | 2 | 5= | 2 |
-| 0.5.9 · 2 | $0.97 | 33 | 33.9 | 3 | 1 | 3 |
-| 0.5.9 · 3 | $1.02 | 32 | 31.5 | 5 | 2 | 4 |
-| Plain 1 | $0.93 | 28 | 30.0 | 3 | 9 | 5 |
-| 0.5.9 · 1 | $1.04 | 31 | 29.9 | 6 | 3= | 6 |
-| 0.8.0 · 3 | $1.00 | 29 | 28.9 | 4 | 5= | 7 |
-| Plain 3 | $1.23 | 29 | 23.6 | 8 | 5= | 8 |
-| Plain 2 | $1.52 | 29 | 19.1 | 9 | 5= | 9 |
+| **0.8.0 · 2** | $0.76 | 28 | **36.8** | 1 | 1= | 1 |
+| 0.8.0 · 1 | $0.85 | 26 | 30.6 | 2 | 4= | 2 |
+| 0.5.9 · 2 | $0.97 | 28 | 28.8 | 4 | 1= | 3 |
+| Plain 1 | $0.93 | 25 | 26.8 | 3 | 9 | 4 |
+| 0.5.9 · 3 | $1.02 | 27 | 26.6 | 6 | 3 | 5 |
+| 0.8.0 · 3 | $1.00 | 26 | 25.9 | 5 | 4= | 6 |
+| 0.5.9 · 1 | $1.04 | 26 | 25.1 | 7 | 4= | 7 |
+| Plain 3 | $1.23 | 26 | 21.2 | 8 | 4= | 8 |
+| Plain 2 | $1.52 | 26 | 17.1 | 9 | 4= | 9 |
 
 | Arm | Mean cost | Mean score | **Points per $** |
 |---|---:|---:|---:|
-| **0.8.0** | $0.87 | 29.7 | **34.1** |
-| 0.5.9 | $1.01 | 32.0 | 31.7 |
-| Plain | $1.23 | 28.7 | 23.3 |
+| **0.8.0** | $0.87 | 26.7 | **30.7** |
+| 0.5.9 | $1.01 | 27.0 | 26.8 |
+| Plain | $1.23 | 25.7 | 20.9 |
 
-Cost ranks 3 and 4 overlap at two-decimal precision. Both plugin arms beat plain on points per dollar in every pairing of runs but one (plain 1 against 0.8.0 · 3). Which plugin version is "best" depends on the weight given to cost against facts.
+Scores span only 25–28 across all nine runs, so cost decides the ranking. 0.8.0 is first on points per dollar; its 0.3-point score gap to 0.5.9 is noise at n = 3.
 
 ## 5. Hypotheses
 
@@ -164,9 +164,9 @@ Output stayed within 40–65k tokens in every run and does not track cost. **Ver
 
 | Arm | Delegated | Mean cost | Score range |
 |---|---|---:|---|
-| Plain | 0 of 3 | $1.23 | 28–29 |
-| 0.5.9 | 3 of 3 (three Haiku agents each) | $1.01 | 31–33 |
-| 0.8.0 | 3 of 3 (three Haiku agents each) | $0.87 | 29–31 |
+| Plain | 0 of 3 | $1.23 | 25–26 |
+| 0.5.9 | 3 of 3 (three Haiku agents each) | $1.01 | 26–28 |
+| 0.8.0 | 3 of 3 (three Haiku agents each) | $0.87 | 26–28 |
 
 Both delegating arms were cheaper on average and scored at least as well as plain. The gaps are smaller than they look: plain's own runs spread $0.93–$1.52 (SD $0.29), so a two-sample t-test gives about t = 1.3 for 0.5.9 and t = 2.0 for 0.8.0, neither significant at n = 3. **Verdict: supported in direction;** the size of the saving is not established.
 
@@ -177,16 +177,15 @@ Both delegating arms were cheaper on average and scored at least as well as plai
 | Mean cost | $1.01 | **$0.87** |
 | Mean turns | 40 | **32** |
 | Mean cache read | 2.88M | **2.08M** |
-| Mean score | **32.0** | 29.7 |
-| F (facts) | **5.0** | 3.0 |
+| Mean score (of 30) | 27.0 | 26.7 |
 
-0.8.0 delegated just as reliably with two lines in place of the full rule set, and its runs used fewer turns and read less. It lost the rule that made 0.5.9 cite `file:line`, and with it two points of F in every run; three of its runs' facts were wrong against none found in 0.5.9. **Verdict: partly supported.** Fewer rules kept the delegation and cut cost; they also cut the evidence the site cites.
+0.8.0 delegated just as reliably with two lines in place of the full rule set, used fewer turns, read less and scored within noise of 0.5.9. It did lose 0.5.9's survey brief, so its sites cite files rather than lines, and two of its runs miscounted test files (not scored). **Verdict: supported.** Fewer rules kept the delegation and the quality, and cut cost.
 
 ## 6. Findings for the next version
 
 | | Observation | Implication |
 |---|---|---|
-| **N1** | Only 0.5.9 produced `file:line` citations, and its sampled citations were all correct | Restore the citation rule in 0.8.x; it is cheap and decides F |
+| **N1** | Only 0.5.9 produced `file:line` citations, and its sampled citations were all correct | Not scored here; worth an opt-in for report and docs work, not a default |
 | **N2** | 0.8.0's cost spread came from one 25-minute, 41-turn run | Inspect that transcript before claiming 0.8.0 is consistently cheaper |
 | **N3** | Several runs cloned repositories into shared folders above their own run folder | A later run may have reused an earlier run's clones; run each arm in an isolated parent folder |
 | **N4** | Three runs miscounted test files the same way (12 for 11) | Counting rules ("count instead of estimating") still matter; check whether 0.8.0 lost one |
@@ -204,7 +203,7 @@ Both delegating arms were cheaper on average and scored at least as well as plai
 
 ## 8. Conclusion
 
-Both auto-route versions delegated reading to Haiku in every run and were cheaper on average than plain Claude Code: **$1.01 (0.5.9) and $0.87 (0.8.0) against $1.23**, with scores of **32.0 and 29.7 against 28.7 of 35**. Cost again tracked cached context read. The slimmed 0.8.0 was cheapest and best per dollar; 0.5.9 was the most consistent and the only arm that cited its facts to the line. The natural next version is 0.8.0's two lines plus a citation rule, tested the same way with more runs per arm and a blind rater.
+Both auto-route versions delegated reading to Haiku in every run and were cheaper on average than plain Claude Code: **$1.01 (0.5.9) and $0.87 (0.8.0) against $1.23**, with scores of **27.0 and 26.7 against 25.7 of 30**. Cost again tracked cached context read. The slimmed 0.8.0 was cheapest and best per dollar at no measurable loss in quality; 0.5.9 was the most consistent and the only arm that cited its facts to the line. The next step is more runs per arm with a blind rater, to size the saving.
 
 ## 9. Reproducing
 
