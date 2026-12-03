@@ -55,7 +55,7 @@ Each plugin works alone, so install just one if you like. From a terminal, run t
 | | **auto-route** | **Hideout** |
 |---|---|---|
 | What it does | Sends each job to the cheapest model that can do it | Shows every agent live, as a pixel crab in a tavern |
-| You get | Haiku for search, reading and test runs, Opus for hard or risky work | A band above the prompt, plus a crew panel (`/agents-info`) |
+| You get | Haiku for search, reading and test runs, Opus for hard or risky work | A band above the prompt, plus the Hideout panel (`/agents-info`) |
 
 **Why it works**
 - **Reading goes to Haiku, and a hook makes sure of it.** As a prompt rule, delegation happened in 2 of 4 runs. With the hook, 3 of 3.
@@ -84,9 +84,9 @@ Every session gets two lines on when to delegate, and six agents, each pinned to
 
 ## Hideout
 
-- **The band** above the prompt: plan progress and the usage left in your 5-hour and 7-day windows.
-- **The tavern** on top of the crew panel: a pixel tavern where crabs walk out the door when their agent starts a job, and back when it's done.
-- **The crew panel** lists every agent with its model, progress and context. Click a row for its tool calls.
+- **The band** above the prompt: plan progress and the percent left in your 5-hour and 7-day windows.
+- **The tavern** on top of the Hideout panel: a pixel tavern where crabs walk out the door when their agent starts a job, and back when it's done.
+- **The Hideout panel** lists the main session, every agent and task with its model, progress and context, and every installed skill and plugin. Click an agent row for its tool calls.
 - **Crab colours** show the model: Haiku grey, Sonnet blue, Opus yellow, Fable orange.
 
 [More about Hideout →](plugins/hideout/README.md)
@@ -100,7 +100,7 @@ git clone https://github.com/ITMERowe/exiles && cd exiles && sh install.sh
 
 On Windows, run `./install.ps1` instead, then run `/reload-plugins`. The plugins inject their own rules, so there is nothing to paste into `CLAUDE.md`.
 
-It also installs ponytail (smallest-change code), caveman (terse replies), superpowers (process skills) and savvy-flow (a planner). To skip one, remove its line from [`plugins.txt`](plugins.txt) first.
+It also installs ponytail (smallest-change code), caveman (terse replies), and superpowers (process skills). To skip one, remove its line from [`plugins.txt`](plugins.txt) first.
 
 Don't run Hideout alongside the original `savvy-progress`, or you'll get two panels.
 

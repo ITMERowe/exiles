@@ -2,12 +2,13 @@
 
 Your crew's hideout in Claude Code. A plugin with two parts: a band above the prompt, and a live panel for the main session and each of its subagents. More game features are on the way.
 
-- **The band:** one card above the prompt. It shows the plan's title, tasks done out of planned and the percent, plus the usage left in your 7-day and 5-hour windows with their reset times. It reads the usage itself and replaces ribbon's and ponytail's own rows when they are installed, so nothing shows twice. A button with the agent count opens the panel.
-- **The crew panel** (`/agents-info` toggles it; `/agents-info open` opens it without toggling):
-  - Session totals in the terminal: cost, tokens and time.
+- **The band:** one card above the prompt. It shows the plan's title and tasks done out of planned, plus the percent left in your 7-day and 5-hour windows with their reset times (`↻`). It reads the usage itself and replaces ribbon's and ponytail's own rows when they are installed, so nothing shows twice. Its button (`▸ Hideout`, or `▸ N running` while agents work) opens the panel.
+- **The Hideout panel** (`/agents-info` toggles it; `/agents-info open` opens it without toggling):
+  - The main session's row: its current step, context use, and session totals (cost, tokens, time).
   - The Hideout, on desktop: a pixel tavern at night at the top of the panel. Each crab has its seat, and walks out of the door while an agent in its costume is on a job; the Tactician leaves while the main session works. Each crab's shell shows the model of its costume's latest run.
-  - Every worker: the main session, running, finished and planned subagents, the task list and background tasks, each with its model, effort, progress, context and cost. Click a row's `▸ N` to list its tool calls.
-  - The skills and plugins in use.
+  - Every worker: running, finished and planned subagents and background tasks, each with its model, progress, context and cost. Click a row's `▸ N` to list its tool calls.
+  - The task list, one short line per task with a small crab and a progress bar.
+  - Skills and plugins: the ones in use, then everything else installed under `Available`, one row per plugin with its skill count.
 - **The crab crew:** each crab wears a class costume and acts it out in pixel animation while it works:
 
   | Class | Action |
@@ -26,13 +27,15 @@ Your crew's hideout in Claude Code. A plugin with two parts: a band above the pr
 ## Tools it adds
 
 - `mcp__hideout__progress`: the main session reports the plan, its phase and the accepted tasks. A call from a subagent is ignored, so a worker cannot rename, finish or reset the plan.
-- `mcp__hideout__step`: a worker reports its own steps (`done`, `total`, `note`). A worker that doesn't report shows its context fill in grey instead. Planned workers (`savvy-*` agent types) get one line at the end of their brief asking for these reports.
+- `mcp__hideout__step`: a worker reports its own steps (`done`, `total`, `note`), which fill its progress bar. A worker that doesn't report shows no bar.
+
+The `crew-legend` skill explains what each part of the band and panel means.
 
 The cost is an estimate from token counts and a built-in price table (`PRICES` in `hooks/register.tsx`), not a bill. Cache writes are priced at the 1-hour rate, so a session that writes 5-minute cache entries shows a higher cost than it really paid.
 
 ## Always on
 
-The band above the prompt and the crew panel open with every session; `/agents-info` toggles the panel.
+The band above the prompt and the Hideout panel open with every session; `/agents-info` toggles the panel.
 
 ## Install
 
@@ -80,6 +83,6 @@ Hideout began as a fork of [savvy-progress](https://github.com/JohnnyVizz/claude
 - The two-row panel with tool-call lists.
 - The crab crew.
 
-It still shows the [savvy-flow](https://github.com/JohnnyVizz/claude-kit/tree/main/plugins/savvy-flow) planner's workers.
+It still shows the [savvy-flow](https://github.com/JohnnyVizz/claude-kit/tree/main/plugins/savvy-flow) planner's workers if you install it.
 
 The crab costumes are original pixel art based on *Path of Exile* and *Path of Exile 2* ascendancies. They are fan art, not affiliated with Grinding Gear Games.

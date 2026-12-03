@@ -63,17 +63,15 @@ test('desktop: every loaded plugin and listed skill shows; ones not used yet fol
   await $.classic.UserPromptSubmit({ prompt: 'hi' } as never)
   const ui = await $.ui.mount({ plugin: 'hideout', surface: 'desktop', component: 'Pane', requestId: 'hideout-agents', props: pane })
   const alts = async () => (await ui.findAll({ type: 'Svg' })).map(el => String(el.props.alt))
-  // Nine not used yet: past eight, the section starts folded. The used skill stays out in its own chip.
-  expect((await ui.find({ key: 'fold-avail' }))?.props.label).toBe('▸ Available · 9')
-  expect((await alts()).some(a => a.startsWith('Available:'))).toBe(false)
+  // Plugin skills fold into one row per plugin: eight rows, so the section starts open. The used skill stays out.
+  expect((await ui.find({ key: 'fold-avail' }))?.props.label).toBe('▾ Available · 8')
   expect((await alts()).some(a => a.includes('graphify'))).toBe(true)
-  await ui.press({ key: 'fold-avail' })
   const avail = (await alts()).filter(a => a.startsWith('Available: ')).flatMap(a => a.slice('Available: '.length).split(', '))
-  // Built-in and disabled ones, hideout itself, the used skill and a plugin's namesake skill are left out.
-  expect(avail).toEqual(['anthropic-skills:docx', 'caveman', 'caveman:caveman-init', 'context7', 'impeccable', 'ponytail', 'ribbon', 'superpowers:brainstorming', 'ui-ux-pro-max'])
+  // Built-in and disabled ones, hideout itself and the used skill are left out; caveman's two skills are one row.
+  expect(avail).toEqual(['anthropic-skills · 1', 'caveman · 2', 'context7', 'impeccable', 'ponytail', 'ribbon', 'superpowers · 1', 'ui-ux-pro-max'])
   // The terminal shares the fold: open here, open there.
   const term = await $.ui.mount({ plugin: 'hideout', surface: 'terminal', component: 'Pane', requestId: 'hideout-agents', props: pane })
-  expect((await term.find({ key: 'fold-avail' }))?.props.label).toBe('▾ Available · 9')
+  expect((await term.find({ key: 'fold-avail' }))?.props.label).toBe('▾ Available · 8')
   expect(await term.find({ type: 'Text', text: /impeccable · ponytail/ })).toBeTruthy()
 })
 
