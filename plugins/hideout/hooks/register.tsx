@@ -986,7 +986,8 @@ const bgSvg = (W: number, t: BgTask, at: number): string => {
 const TASK_TINT = '#7FA7D9'
 const taskSvg = (W: number, t: Task, n: number, total: number): string =>
   workRowSvg(W, {
-    crab: crab(0, ROW_CRAB_Y, 'other', t.status === 'pending', t.status === 'in_progress', CRAB_SCALE, false, TASK_TINT),
+    // A smaller crab than an agent's, so a task reads as a task.
+    crab: crab(5, ROW_CRAB_Y + 6, 'other', t.status === 'pending', t.status === 'in_progress', 0.7, false, TASK_TINT),
     title: t.content,
     tag: 'task',
     color: TASK_TINT,
