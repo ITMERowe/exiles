@@ -35,7 +35,7 @@ test('desktop: the Finished section draws its newest 30 rows and counts the rest
   expect(alts.some(a => a.startsWith('Job 1:') || a.startsWith('Job 2:'))).toBe(false)
 })
 
-test('desktop: a task is a one-line row with its status glyph, as in the terminal', async ($, on) => {
+test('desktop: a task is a card with its crab and no call toggle', async ($, on) => {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   mock.clock(on)
   on('tool.call', () => ({ result: 'ok' }) as never)
@@ -43,10 +43,9 @@ test('desktop: a task is a one-line row with its status glyph, as in the termina
   await $.tool.call({ tool: 'Read', file_path: '/repo/hooks/register.tsx' } as never)
   const ui = await $.ui.mount({ plugin: 'hideout', surface: 'desktop', component: 'Pane', requestId: 'hideout-agents', props: pane })
   const task = async (n: number) => (await ui.findAll({ type: 'Svg' })).find(el => String(el.props.alt).startsWith(`Task ${n}:`))
-  // One line high, as a call line is; the glyph tells running from pending.
-  expect((await task(1))?.props.height).toBe(18)
-  expect(String((await task(1))?.props.source)).toContain('◐')
-  expect(String((await task(2))?.props.source)).toContain('○')
+  // A card as tall as an agent row, its status in the alt.
+  expect((await task(1))?.props.height).toBe(58)
+  expect(String((await task(2))?.props.alt)).toContain('Task 2: Later')
   // No call toggle and no call list: the main session's calls are not listed under its tasks.
   expect(await ui.find({ key: 'calls-task-0' })).toBeFalsy()
   expect((await ui.findAll({ type: 'Svg' })).some(el => /hooks\/register\.tsx/.test(String(el.props.alt)))).toBe(false)

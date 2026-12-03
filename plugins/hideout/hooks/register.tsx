@@ -557,15 +557,12 @@ export const totals = (list: AgentRun[], at: number, session: SessionFigures = {
 
 // The pane's backdrop: a dotted grid as tall as the content laid over it; the
 // row SVGs are transparent, so it shows through between their marks.
-const GRID_STEP = 16
 // The engine refuses an Svg taller than 4096px, so a long grid is stacked from
-// tiles of at most this height; a multiple of GRID_STEP keeps the dots aligned.
+// tiles of at most this height.
 const GRID_TILE = 4096
 const gridTiles = (H: number) => Array.from({ length: Math.ceil(H / GRID_TILE) }, (_, i) => Math.min(GRID_TILE, H - i * GRID_TILE))
+// Blank: it only sizes the pane (the dot grid was dropped).
 const gridSvg = (W: number, H: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-<style>.d{fill:#d9d8d4}@media (prefers-color-scheme: dark){.d{fill:#3a3a38}}</style>
-<defs><pattern id="g" width="${GRID_STEP}" height="${GRID_STEP}" patternUnits="userSpaceOnUse"><circle class="d" cx="${GRID_STEP / 2}" cy="${GRID_STEP / 2}" r="1"/></pattern></defs>
-<rect width="${W}" height="${H}" fill="url(#g)"/>
 </svg>`
 
 // The border of the panel's section cards and tooltips: a theme key, so it reads in light and dark.
@@ -984,6 +981,21 @@ const bgSvg = (W: number, t: BgTask, at: number): string => {
     status: t.status,
   })
 }
+
+// A step of the app's task list (update_plan).
+const TASK_TINT = '#7FA7D9'
+const taskSvg = (W: number, t: Task, n: number, total: number): string =>
+  workRowSvg(W, {
+    crab: crab(0, ROW_CRAB_Y, 'other', t.status === 'pending', t.status === 'in_progress', CRAB_SCALE, false, TASK_TINT),
+    title: t.content,
+    tag: 'task',
+    color: TASK_TINT,
+    meta: `${n}/${total}`,
+    stats: '',
+    fill: t.status === 'completed' ? 1 : 0,
+    status: t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'running' : 'planned',
+    dim: t.status === 'pending',
+  })
 
 // --- Live work: how long the main session counts as working after its last action, and the glyph per kind of work.
 const LIVE = '#E0B34A'
@@ -2080,15 +2092,9 @@ export const register: Register = (on, options) => {
         return row(a.id, () => agentSvg(colW, a, at, calls.length > 0), `${a.description || a.type}: ${modelName(a.model)}, ${statusWord(a.status)}`, calls)
       }
       const bgRow = (t: BgTask) => row(`bg-${t.id}`, () => bgSvg(colW, t, nowAt), `${t.kind}: ${t.label}, ${statusWord(t.status)}`)
-      // A task is one line, as in the terminal: its status glyph and its text.
-      const taskRow = (t: Task, i: number): Row => ({
-        key: `task-${i}`,
-        h: CALL_H,
-        node: () => (
-          <Svg key={`task-${i}`} source={callSvg(colW, TASK_GLYPH[t.status], TASK_COLOR[t.status] ?? '#9a9a96', t.content)} alt={`Task ${i + 1}: ${t.content}, ${statusWord(t.status)}`} width={colW} height={CALL_H} />
-        ),
-        extra: [],
-      })
+      // A task is a card with its crab, like an agent row, without the tool-call toggle.
+      const taskRow = (t: Task, i: number): Row =>
+        row(`task-${i}`, () => taskSvg(colW, t, i + 1, taskList.length), `Task ${i + 1}: ${t.content}, ${statusWord(t.status)}`)
       // A step handed to a subagent whose description is the step's text shows as that agent's row (its type and model), not twice.
       const handed = new Set([...running, ...finished].map(a => norm(a.description)))
       const tasksAt = (st: TaskStatus) =>
