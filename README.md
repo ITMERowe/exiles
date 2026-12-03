@@ -6,9 +6,9 @@ Two Claude Code plugins that make agent work cheaper and easier to watch. **auto
 
 <p align="center"><img src="docs/crew.svg" alt="The crab crew: Tactician, Pathfinder, Ritualist, Martial Artist, Gladiator, Stormweaver, Chronomancer and Exile, each acting out its job" width="880"></p>
 
-<p align="center"><img src="docs/results.svg" alt="auto-route against plain Claude Code on the same build: cost per build $0.89 against $1.11 (20% less); tokens read from cache 2.0M against 3.0M (a third fewer)" width="620"></p>
+<p align="center"><img src="docs/results.svg" alt="auto-route 0.8.0 against plain Claude Code, mean of three runs each: cost per build $0.87 against $1.23 (29% less); tokens read from cache 2.1M against 3.0M (32% fewer)" width="620"></p>
 
-*One task (build a portfolio site from 7 GitHub repos), same model, one run per build. [Method, every run and the limits →](docs/BENCHMARK.md)*
+*One task (build a portfolio site from a GitHub profile), same model, three runs per setup. [Method, every run and the limits →](docs/BENCHMARK.md)*
 
 ## Install
 
@@ -58,13 +58,13 @@ Each plugin works alone, so install just one if you like. From a terminal, run t
 | You get | Haiku for search, reading and test runs, Opus for hard or risky work | A band above the prompt, plus the Hideout panel (`/agents-info`) |
 
 **Why it works**
-- **Reading goes to Haiku, and a hook makes sure of it.** As a prompt rule, delegation happened in 2 of 4 runs. With the hook, 3 of 3.
+- **Reading goes to Haiku, and a hook makes sure of it.** In the latest bench, every auto-route run sent its reading to three Haiku agents.
 - **Short, cited reports.** Agents read in few calls and return terse `file:line` facts, so the main context stays small.
 - **The workflow rules ship with the plugin.** Ship a check that can fail, pick the lightest stack, no dependency chasing, count instead of estimating. Nothing depends on your own `CLAUDE.md`.
 
-**What it built.** The same brief gave a 13-page static portfolio where every engineering decision cites a file and a line, against one page rendered by JavaScript: 32 out of 35 on the author's rubric, against 25.
+**What it built.** Every site passed its own checks. On the author's 35-point rubric, plain Claude Code averaged 28.7, auto-route 0.8.0 29.7, and the older 0.5.9 32.0, the only version that cited facts to the line.
 
-**Straight talk.** One build per setup, one web task, and near-identical runs varied by about 30%. About two thirds of any bill is your starting context, so trimming plugins you do not use saves more than any router. CLI, mobile, backend and Opus-as-main are untested. [Full method and limits →](docs/BENCHMARK.md)
+**Straight talk.** Three builds per setup, one web task, and plain Claude Code's own runs varied from $0.93 to $1.52, so the saving's direction is clear but not its size. About two thirds of any bill is your starting context, so trimming plugins you do not use saves more than any router. CLI, mobile, backend and Opus-as-main are untested. [Full method and limits →](docs/BENCHMARK.md)
 
 ## auto-route
 
