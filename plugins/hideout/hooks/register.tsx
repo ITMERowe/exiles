@@ -1010,7 +1010,7 @@ const TASK_H = 28
 const taskSvg = (W: number, t: Task, n: number, total: number): string => {
   const num = `${n}/${total}`
   // A short bar beside the number, dropped when narrow: full when done, n/total while running, empty pending.
-  const BAR = W < 320 ? 0 : 36
+  const BAR = W < 320 ? 0 : 72
   const fill = t.status === 'completed' ? 1 : t.status === 'in_progress' ? n / total : 0
   const numW = textWidth(num, 11)
   const barX = W - 24 - numW - (BAR ? 6 + BAR : 0)
