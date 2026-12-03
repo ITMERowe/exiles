@@ -2508,7 +2508,7 @@ export const register: Register = (on, options) => {
       const { Svg } = ui
       // About 7.5 CSS px per reported column (a little low, so the band never overflows); the
       // reserve grows with the count's label, plus the dismiss button and the gaps.
-      const reserve = Math.ceil(textWidth(crewLabel, 13)) + 24 + (dismiss ? 28 : 0) + 24 + 16
+      const reserve = Math.ceil(textWidth(crewLabel, 13)) + 24 + (dismiss ? 28 : 0)
       const width = Math.max(220, Math.min(1600, Math.floor((e.props.bodyColumns || 100) * 7.5 - reserve)))
       const inner = width - 16
       const rows = [...(f ? [rowSvg(f, inner, isWorking)] : []), ...(ws.length ? [usageSvg(ws, inner, at)] : [])]

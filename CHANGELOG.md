@@ -3,6 +3,10 @@
 Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-03
+### hideout 3.5.1: band fills its row
+- `plugins/hideout/hooks/register.tsx`: the desktop band's width reserve drops 40 px (the extra gap and padding allowance), so the usage bars run closer to the button instead of leaving empty space on the right.
+
+## 2026-12-03
 ### hideout 3.5.0: stale-plan nudge
 - `plugins/hideout/hooks/register.tsx`: a `classic.PostToolUse` hook counts the main session's tool calls (none with `agent_id`) in the new `planCalls` state; the `update_plan` and `wrap_up` hooks set it back to 0. On the 15th call, with a step in progress and one pending, the call gets one `additionalContext` line: `Plan unchanged for 15 tool calls: if a step is done, call update_plan with advance.` The count only rises between plan changes, so it fires once per change. The tool's own result is untouched; a failing hook falls through to `next(e)`. `types/index.d.ts`: `planCalls`. `README.md`: one line under Tools it adds. `.claude-plugin/plugin.json`: 3.5.0. Why: the task list sat on a done step while the main session worked on. Tests: `plan.test.ts` one test added (14 calls no nudge, 15th nudges once, subagent calls not counted, `update_plan` resets); 58 pass.
 
