@@ -125,3 +125,25 @@ test('a request adds to its split by token kind', () => {
   expect(s.requests).toBe(1)
   expect(Math.round((s.usd[2] ?? 0) * 1000)).toBe(100)
 })
+
+// A step whose usage lands after its turn ended must not flip the row back to Running.
+test('a late step keeps a finished row finished', async ($, on) => {
+  mock.clock(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'a1' }))
+  on('turn.complete', () => ({ text: '' }) as never)
+  let release = () => {}
+  const gate = new Promise<void>(r => (release = r))
+  on('turn.step', async function* () {
+    await gate
+    return { turnId: 'turn', index: 0, answer: '', toolUses: [], stopReason: 'end_turn', usage: { model: 'claude-haiku-5-5', ...TURN } } as never
+  })
+  await $.agent.spawn({ tool_use_id: 't1', prompt: 'p', description: 'Late job', subagentType: 'general-purpose', provider: 'engine', parentModel: 'claude-opus-5-5', background: false, fork: false } as never)
+  const stepping = step($, 'claude-haiku-5-5')
+  await new Promise(r => setTimeout(r, 10))
+  await ($.turn.complete as (e: unknown) => Promise<unknown>)({ agentId: 'a1', reason: 'answer', answer: 'ok' })
+  release()
+  await stepping
+  const ui = await $.ui.mount({ plugin: PLUGIN, surface: 'desktop', component: 'Pane', requestId: 'hideout-agents', props: pane })
+  expect((await ui.find({ key: 'fold-done' }))?.props.label).toBe('▾ Finished · 1')
+})

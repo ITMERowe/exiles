@@ -30,3 +30,12 @@ test('desktop: the row is still one Svg', async ($, on) => {
   await session($, on)
   expect(await band($, 'desktop')).toEqual({ svg: 1, title: 0, label: 0 })
 })
+
+test('terminal: a band drawn before any usage was measured does not write state', async ($, on) => {
+  mock.clock(on, { now: Date.parse('2026-10-10T02:00:00Z') })
+  on('settings.read', async () => ({ value: {} }) as never)
+  on('session.usage', () => ({ value: { startedAt: 0, rateLimits: [{ kind: 'seven_day', percentUsed: 18, resetsAt: '2026-10-12T02:00:00Z' }] } }) as never)
+  await $.tool.call({ tool: 'mcp__hideout__progress', title: 'Ship it', total: 4, done: 1, phase: 'delegate' } as never)
+  // A write during drawing is denied and skips the whole hook, so the title would be missing.
+  expect(await band($, 'terminal')).toMatchObject({ title: 1 })
+})

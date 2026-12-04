@@ -107,3 +107,31 @@ test('desktop: the main session row shows even before any task or tool call', as
   // What fits fills the window exactly: the pane is the window's height, with no rows over to scroll.
   expect((await ui.find({ type: 'Box' }))?.props.height).toBe(pane.scroll.bodyRows)
 })
+
+test('terminal: cards side by side when wide, sections fold, agent calls toggle open', async ($, on) => {
+  mock.clock(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'a1' }))
+  on('tool.call', () => ({ result: 'ok' }) as never)
+  await $.agent.spawn({ tool_use_id: 't1', prompt: 'p', description: 'Scan repo', subagentType: 'general-purpose', provider: 'engine', parentModel: 'claude-opus-5-5', background: false, fork: false } as never)
+  await $.tool.call({ tool: 'Read', file_path: '/repo/hooks/register.tsx', agentId: 'a1' } as never)
+  const ui = await $.ui.mount({ plugin: 'hideout', surface: 'terminal', component: 'Pane', requestId: 'hideout-agents', props: pane })
+  const cards = (await ui.findAll({ type: 'Box' })).filter(b => b.props.borderStyle === 'round')
+  // The tavern is one line over the crew and kit cards, which sit side by side.
+  expect(cards.length).toBe(2)
+  expect(cards[0]?.props.width).toBe(39)
+  // The working crab is drawn, named under its sprite.
+  expect(await ui.find({ type: 'Text', text: '▀' })).toBeTruthy()
+  expect((await ui.find({ key: 'fold-run' }))?.props.label).toBe('▾ Running · 1')
+  expect(await ui.find({ type: 'Text', text: /hooks\/register\.tsx/ })).toBeFalsy()
+  await ui.press({ key: 'calls-a1' })
+  expect(await ui.find({ type: 'Text', text: /hooks\/register\.tsx/ })).toBeTruthy()
+  await ui.press({ key: 'fold-run' })
+  expect(await ui.find({ type: 'Text', text: /Scan repo/ })).toBeFalsy()
+  // Narrow: one column, cards full width.
+  await ui.unmount()
+  const narrow = await $.ui.mount({ plugin: 'hideout', surface: 'terminal', component: 'Pane', requestId: 'hideout-agents', props: { ...pane, bodyColumns: 50 } })
+  const narrowCards = (await narrow.findAll({ type: 'Box' })).filter(b => b.props.borderStyle === 'round')
+  expect(narrowCards.length).toBe(2)
+  expect(narrowCards[0]?.props.width).toBeUndefined()
+})
