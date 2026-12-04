@@ -55,3 +55,18 @@ test('a plan unchanged for 15 main-session calls gets one nudge; subagent calls 
   expect(await nudges(14)).toBe(0)
   expect((await used()).additionalContext).toEqual(NUDGE)
 })
+
+test('a main turn that ends with its answer ticks the step in progress, as the app does', async ($, on) => {
+  mock.clock(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('tool.call', () => ({ result: 'ok' }) as never)
+  on('turn.complete', () => ({ text: '' }) as never)
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'Test each branch', status: 'in_progress' }, { content: 'Review results', status: 'pending' }] } as never)
+  await ($.turn.complete as (e: unknown) => Promise<unknown>)({ reason: 'answer', answer: 'ok' })
+  const ui = await $.ui.mount({ plugin: 'hideout', surface: 'terminal', component: 'Pane', requestId: 'hideout-agents', props: { title: '', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } })
+  // The step in progress is done; the pending one stays planned.
+  expect(await ui.find({ type: 'Text', text: '✓' })).toBeTruthy()
+  expect((await ui.find({ key: 'fold-done' }))?.props.label).toBe('▾ Finished · 1')
+  expect((await ui.find({ key: 'fold-plan' }))?.props.label).toBe('▾ Planned · 1')
+  expect(await ui.find({ key: 'fold-run' })).toBeFalsy()
+})

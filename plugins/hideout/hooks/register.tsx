@@ -2008,6 +2008,9 @@ export const register: Register = (on, options) => {
       const at = await $.clock.now()
       await update($, mainIdleAt, () => at)
       await update($, now, () => at)
+      // As the app does: a turn that ends with its answer ticks off the step in progress; pending ones stay.
+      if (e.reason === 'answer')
+        await update($, tasks, list => (list.some(t => t.status === 'in_progress') ? list.map(t => (t.status === 'in_progress' ? stampTask({ ...t, status: 'completed' }, t, at) : t)) : list))
     }
     if (agentId) {
       const at = await $.clock.now()
