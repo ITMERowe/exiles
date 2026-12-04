@@ -418,7 +418,7 @@ const blocks = (r: number, cells: number): string => {
 
 const barText = (f: Flow, width: number): string => {
   const filled = Math.round(width * ratio(f))
-  return '█'.repeat(filled) + '░'.repeat(Math.max(0, width - filled))
+  return '▰'.repeat(filled) + '▱'.repeat(Math.max(0, width - filled))
 }
 
 // ---------------------------------------------------------------------------
@@ -1502,9 +1502,29 @@ const refreshKit = async ($: EngineInterface): Promise<string[]> => {
 
 // --- terminal drawing: the same rows in text.
 
+// Terminal crabs, 11 by 6 pixels: '#' shell, 'o' eye, 'w' crown, '.' empty.
+const CRAB_PX = ['##.......##', '#..o...o..#', '##.#####.##', '.#########.', '..#######..', '.#.#...#.#.']
+const KING_PX = ['##..w.w..##', '#..o...o..#', '##.#####.##', '.#########.', '..#######..', '.#.#...#.#.']
+// Two pixel rows a text row with half blocks: '▀' in the top pixel's colour over the bottom one's.
+// `Text` is the surface's own, passed in: components come from the render's `ui`.
+const pixelRows = (Text: any, px: readonly string[], shell: string) => {
+  const colorOf = (ch: string | undefined) => (ch === '#' ? shell : ch === 'o' ? 'white' : ch === 'w' ? 'yellow' : undefined)
+  return Array.from({ length: Math.ceil(px.length / 2) }, (_, r) => (
+    <Text key={`px-${r}`}>
+      {[...(px[r * 2] ?? '')].map((ch, i) => {
+        const top = colorOf(ch)
+        const bottom = colorOf(px[r * 2 + 1]?.[i])
+        if (!top && !bottom) return <Text key={i}> </Text>
+        if (!top) return <Text key={i} color={bottom}>▄</Text>
+        return <Text key={i} color={top} backgroundColor={bottom}>▀</Text>
+      })}
+    </Text>
+  ))
+}
+
 const ctxBar = (pct: number, width: number): string => {
   const filled = Math.round((width * pct) / 100)
-  return '█'.repeat(filled) + '░'.repeat(Math.max(0, width - filled))
+  return '▰'.repeat(filled) + '▱'.repeat(Math.max(0, width - filled))
 }
 
 const STATUS_GLYPH: Record<string, string> = { running: '●', done: '✓', failed: '✗', planned: '◷' }
@@ -1940,6 +1960,7 @@ export const register: Register = (on, options) => {
 
   // Each model request of a subagent: live context, tokens and cost.
   on('turn.step', async function* ($, e, next) {
+    const began = await $.clock.now()
     const result = yield* next(e)
     const agentId = e.agentId
     const usage = result.usage
@@ -1959,8 +1980,8 @@ export const register: Register = (on, options) => {
               ...a,
               model,
               effort: typeof e.effort === 'string' ? e.effort : a.effort,
-              status: 'running',
-              endedAt: undefined,
+              // A step that began before its turn ended lands late: keep the end, or the row stays Running.
+              ...(a.endedAt !== undefined && a.endedAt >= began ? {} : { status: 'running' as const, endedAt: undefined }),
               contextTokens:
                 (usage.input_tokens || 0) +
                 (usage.cache_read_input_tokens || 0) +
@@ -2084,6 +2105,23 @@ export const register: Register = (on, options) => {
     const t = totals(list, at, { costUsd: usage?.cost?.usd, startedAt: usage?.startedAt, tokens: sum(split.tokens) }, subs)
     const mainCtx = split.model ? `${s.ctx} ${ctxOf({ contextTokens: split.context ?? 0, contextMax: windowOf(split.model) })}%` : ''
 
+    // Shared by both surfaces: open call lists, calls by who made them, tasks not already shown as an agent's row.
+    const CALLS_SHOWN = 20
+    const DONE_SHOWN = 30
+    const isOpen = (k: string) => !!p.openRows?.includes(k)
+    const toggleRow = (k: string) =>
+      update($, panel, prev => ({ ...prev, openRows: prev.openRows?.includes(k) ? prev.openRows.filter(x => x !== k) : [...(prev.openRows ?? []), k].slice(-20) }))
+    const byWho = new Map<string, WorkItem[]>()
+    for (const w of workList) {
+      const mine = byWho.get(w.who)
+      if (mine) mine.push(w)
+      else byWho.set(w.who, [w])
+    }
+    const agentCalls = (a: AgentRun) => callsOf(byWho.get(a.agentId ?? '') ?? [], a.agentId)
+    // A step handed to a subagent whose description is the step's text shows as that agent's row (its type and model), not twice.
+    const handed = new Set([...running, ...finished].map(a => norm(a.description)))
+    const tasksIn = (st: TaskStatus) => taskList.map((t, i) => ({ t, i })).filter(x => x.t.status === st && !handed.has(norm(x.t.content)))
+
     if (e.surface === 'desktop' && 'Svg' in ui) {
       const { Svg } = ui
       // The real clock, read here: `now` moves once a second, and a draw between ticks placed a walk with stale
@@ -2124,11 +2162,6 @@ export const register: Register = (on, options) => {
           ? []
           : [...list.slice(0, max).flatMap(r => [{ key: r.key, h: r.h, node: r.node }, ...r.extra]), ...(list.length > max ? [moreLine(`${k}-more`, list.length - max)] : [])]
 
-      const CALLS_SHOWN = 20
-      const DONE_SHOWN = 30
-      const isOpen = (k: string) => !!p.openRows?.includes(k)
-      const toggleRow = (k: string) =>
-        update($, panel, prev => ({ ...prev, openRows: prev.openRows?.includes(k) ? prev.openRows.filter(x => x !== k) : [...(prev.openRows ?? []), k].slice(-20) }))
       // A "+N more" line under a list cut short.
       const moreLine = (key: string, n: number): Item => ({
         key,
@@ -2163,14 +2196,6 @@ export const register: Register = (on, options) => {
           extra: !open ? [] : [...(calls.length > shown.length ? [moreLine(`${key}-more`, calls.length - shown.length)] : []), ...shown.map(callLine)],
         }
       }
-      // The calls grouped by who made them, once a draw.
-      const byWho = new Map<string, WorkItem[]>()
-      for (const w of workList) {
-        const mine = byWho.get(w.who)
-        if (mine) mine.push(w)
-        else byWho.set(w.who, [w])
-      }
-      const agentCalls = (a: AgentRun) => callsOf(byWho.get(a.agentId ?? '') ?? [], a.agentId)
       const agentRow = (a: AgentRun) => {
         const calls = agentCalls(a)
         const r = agentSpec(a, at)
@@ -2181,10 +2206,7 @@ export const register: Register = (on, options) => {
       // A task is a card with its crab, like an agent row, without the tool-call toggle.
       const taskRow = (t: Task, i: number): Row =>
         row(`task-${i}`, () => taskSvg(colW, t, i + 1, taskList.length), `Task ${i + 1}: ${t.content}, ${statusWord(t.status)}`, [], TASK_H)
-      // A step handed to a subagent whose description is the step's text shows as that agent's row (its type and model), not twice.
-      const handed = new Set([...running, ...finished].map(a => norm(a.description)))
-      const tasksAt = (st: TaskStatus) =>
-        taskList.map((t, i) => ({ t, i })).filter(x => x.t.status === st && !handed.has(norm(x.t.content))).map(x => taskRow(x.t, x.i))
+      const tasksAt = (st: TaskStatus) => tasksIn(st).map(x => taskRow(x.t, x.i))
       const runAll: Row[] = [...running.map(agentRow), ...bgList.filter(t => t.status === 'running').map(bgRow), ...tasksAt('in_progress')]
       const planAll: Row[] = [
         ...planned.map(pl => row(`plan-${pl.n}`, () => plannedSvg(colW, pl), `${pl.n}. ${pl.title}: ${s.isPlanned}`)),
@@ -2322,30 +2344,205 @@ export const register: Register = (on, options) => {
       )
     }
 
-    // Terminal: the same content in text rows, under the session's totals.
-    const toggleCompact = (
-      <Button
-        key="compact"
-        label={p.isCompact ? `▾ ${s.expand}` : `▴ ${s.collapse}`}
-        plain
-        onPress={() => update($, panel, prev => ({ ...prev, isCompact: !prev.isCompact }))}
-      />
+    // Terminal: the desktop's layout in text: the crew and kit cards, side by side when wide, each section folding.
+    const cols = Math.max(24, e.props.bodyColumns || 40)
+    const isTwoCol = cols >= 70
+    const colCols = isTwoCol ? Math.floor(cols / 2) - 1 : cols
+    // A card's border and padding take 4 columns; the stats after the bar about 30 more.
+    const barW = Math.max(6, Math.min(20, colCols - 34))
+    const statusColor = (st: string, color?: string) => (st === 'failed' ? 'red' : st === 'done' ? 'green' : color)
+    const head = (k: string, label: string, n: number) => (
+      <Box key={`h-${k}`} marginTop={1}>
+        <Button key={`fold-${k}`} label={`${folded(k) ? '▸' : '▾'} ${label} · ${n}`} plain onPress={() => fold(k)} />
+      </Box>
     )
-    const toggleDone = (
-      <Button
-        key="done"
-        label={`${p.isDoneCollapsed ? '▸' : '▾'} ${s.finished} · ${finished.length}`}
-        plain
-        onPress={() => update($, panel, prev => ({ ...prev, isDoneCollapsed: !prev.isDoneCollapsed }))}
-      />
-    )
-    const bgRows = bgList.map(t => (
-      <Text key={`bg-${t.id}`} wrap="truncate-end">
-        <Text color={tintOf(t.id)}>▪</Text>{' '}
-        <Text color={t.status === 'failed' ? 'red' : t.status === 'done' ? 'green' : undefined}>{STATUS_GLYPH[t.status]}</Text> {t.kind} · {t.label}
+    const more = (key: string, n: number) => (
+      <Text key={key} dimColor>
+        {'  '}+{n} {s.more}
       </Text>
-    ))
-    // Active and used ones a line each; the ones not used yet under the same fold as the desktop's, dimmed.
+    )
+    // A section: its fold header, then its rows unless folded; past `max` rows, a "+N more" line.
+    const section = (k: string, label: string, rows: unknown[], max = Infinity) =>
+      rows.length === 0 ? null : (
+        <Box key={`sec-${k}`} flexDirection="column">
+          {head(k, label, rows.length)}
+          {!folded(k) && rows.slice(0, max)}
+          {!folded(k) && rows.length > max && more(`${k}-more`, rows.length - max)}
+        </Box>
+      )
+    // Each agent's lane on the session's time axis, as flightdeck draws it: '━' while it ran, '·' around it.
+    const t0 = Math.min(at, ...list.map(r => r.startedAt))
+    const span = Math.max(1, at - t0)
+    const lane = (a: AgentRun, color?: string) => {
+      const cell = (t: number) => Math.min(barW - 1, Math.max(0, Math.floor(((t - t0) / span) * barW)))
+      const from = cell(a.startedAt)
+      const to = Math.max(from, cell(a.endedAt ?? at))
+      return (
+        <Text>
+          <Text dimColor>{'·'.repeat(from)}</Text>
+          <Text color={color}>{'━'.repeat(to - from + 1)}</Text>
+          <Text dimColor>{'·'.repeat(barW - to - 1)}</Text>
+        </Text>
+      )
+    }
+    const agentRow = (a: AgentRun) => {
+      const [color, tag] = lookOf(a)
+      const steps = a.stepTotal ? `${a.stepDone ?? 0}/${a.stepTotal}${a.stepNote ? ' ' + a.stepNote : ''} · ` : ''
+      const calls = agentCalls(a)
+      const open = isOpen(a.id)
+      const shown = calls.slice(-CALLS_SHOWN)
+      return (
+        <Box key={a.id} flexDirection="column">
+          <Box flexDirection="row" gap={1}>
+            <Text color={color}>▣</Text>
+            <Box flexGrow={1} flexShrink={1}>
+              <Text bold wrap="truncate-end">
+                {a.description || a.type}
+              </Text>
+            </Box>
+            {calls.length > 0 && (
+              <Button key={`calls-${a.id}`} label={`${calls.length} ${calls.length === 1 ? 'tool call' : 'tool calls'}`} plain dimColor onPress={() => toggleRow(a.id)}>
+                {`${open ? '▾' : '▸'} ${calls.length}`}
+              </Button>
+            )}
+            <Text color={statusColor(a.status, color)}>{STATUS_GLYPH[a.status]}</Text>
+          </Box>
+          <Text dimColor wrap="truncate-end">
+            {'  '}
+            {tag} · {runModel(a)}
+            {a.round > 1 ? ` · ${s.round} ${a.round}` : ''}
+          </Text>
+          <Text wrap="truncate-end">
+            {'  '}
+            {lane(a, color)}
+            <Text dimColor>
+              {' '}
+              {steps}
+              {s.ctx} {ctxOf(a)}% · ≈{fmtCost(a.costUsd)} {fmtTime(elapsed(a, at))}
+            </Text>
+          </Text>
+          {open && calls.length > shown.length && more(`${a.id}-cmore`, calls.length - shown.length)}
+          {open &&
+            shown.map((w, i) => (
+              <Text key={`${a.id}-c${i}`} wrap="truncate-end">
+                {'    '}
+                <Text color={KIND[w.kind][1]}>{KIND[w.kind][0]}</Text> <Text dimColor>{w.label}</Text>
+              </Text>
+            ))}
+        </Box>
+      )
+    }
+    const bgRow = (t: BgTask) => (
+      <Text key={`bg-${t.id}`} wrap="truncate-end">
+        <Text color={tintOf(t.id)}>▪</Text> <Text color={statusColor(t.status)}>{STATUS_GLYPH[t.status]}</Text> {t.kind} · {t.label}
+      </Text>
+    )
+    // A task as a card like an agent's: its title, then a bar full when done, n/total while running, empty pending.
+    const taskRow = ({ t, i }: { t: Task; i: number }) => {
+      const fill = t.status === 'completed' ? 1 : t.status === 'in_progress' ? (i + 1) / taskList.length : 0
+      return (
+        <Box key={`task-${i}`} flexDirection="column">
+          <Text wrap="truncate-end">
+            <Text color={TASK_COLOR[t.status]} dimColor={t.status === 'pending'}>
+              {TASK_GLYPH[t.status]}
+            </Text>{' '}
+            <Text dimColor={t.status !== 'in_progress'} bold={t.status === 'in_progress'}>
+              {t.content}
+            </Text>
+          </Text>
+          <Text wrap="truncate-end">
+            {'  '}
+            <Text color={TASK_COLOR[t.status]} dimColor={t.status === 'pending'}>
+              {ctxBar(fill * 100, barW)}
+            </Text>
+            <Text dimColor>
+              {' '}
+              {i + 1}/{taskList.length}
+            </Text>
+          </Text>
+        </Box>
+      )
+    }
+    const planRow = (pl: (typeof planned)[number]) => {
+      const tier = pl.tier in TIER_COLOR ? pl.tier : 'other'
+      return (
+        <Box key={`plan-${pl.n}`} flexDirection="column">
+          <Text dimColor wrap="truncate-end">
+            <Text color={colorOf(tier)}>▢</Text> {pl.n}. {pl.title} ◷
+          </Text>
+          <Text dimColor wrap="truncate-end">
+            {'  '}
+            {tierWord(tier)} · {tierModel(tier)}
+            {pl.after.length ? ` · ${s.after} ${pl.after.join(', ')}` : ''}
+          </Text>
+        </Box>
+      )
+    }
+    // Subagents, background jobs and tasks share the sections, as on desktop.
+    const runAll = [...running.map(agentRow), ...bgList.filter(b => b.status === 'running').map(bgRow), ...tasksIn('in_progress').map(taskRow)]
+    const planAll = [...planned.map(planRow), ...tasksIn('pending').map(taskRow)]
+    const doneAll = [...finished.map(agentRow), ...bgList.filter(b => b.status !== 'running').map(bgRow), ...tasksIn('completed').map(taskRow)]
+    const card = (k: string, label: string, count: string, body: unknown) => (
+      <Box key={`card-${k}`} flexDirection="column" borderStyle="round" borderColor={k === 'crew' ? CLAY : ACCENT} paddingX={1} width={isTwoCol ? colCols : undefined} flexShrink={0}>
+        <Box flexDirection="row" gap={2}>
+          <Text bold color={k === 'crew' ? CLAY : ACCENT} wrap="truncate-end">
+            {label.toUpperCase()}
+          </Text>
+          {count && (
+            <Text dimColor wrap="truncate-end">
+              {count}
+            </Text>
+          )}
+        </Box>
+        {body as never}
+      </Box>
+    )
+    const mainStats = [mainCtx, `≈${fmtCost(t.cost)}`, `${fmtTokens(t.tokens)} ${s.tokensWord}`, fmtTime(t.time)].filter(Boolean).join(' · ')
+    // The Hideout in text: each working crab in its shell's tint, with how many jobs it is on.
+    const crew = crewOf(list, at, mainSpan(workList, idleAt, at), split.model)
+    const who = (c: string) => (c === 'king' ? s.mainSession : tierWord(c))
+    const away = SEATS.filter(c => crew.out[c])
+    // A working crab as pixel art: two pixels a cell, the top one the glyph, the bottom one its background.
+    const crab = (c: string) => (
+      <Box key={`crab-${c}`} flexDirection="column" alignItems="center">
+        {pixelRows(Text, c === 'king' ? KING_PX : CRAB_PX, crew.tint[c] ?? CLAY)}
+        <Text dimColor>
+          {who(c)}
+          {crew.out[c]! > 1 ? ` ×${crew.out[c]}` : ''}
+        </Text>
+      </Box>
+    )
+    // Only while a crab works: the panel is often only a few rows tall.
+    const tavern = away.length > 0 && (
+      <Box key="tavern" flexDirection="row" flexWrap="wrap" columnGap={2} paddingX={1}>
+        {away.map(crab)}
+      </Box>
+    )
+    const crewCard = card(
+      'crew',
+      s.agents,
+      list.length ? String(list.length) : '',
+      <Box flexDirection="column">
+        <Text wrap="truncate-end">
+          <Text color={CLAY}>▣</Text> <Text bold>{s.mainSession}</Text>
+          {split.model ? <Text dimColor>{` · ${modelName(split.model)}`}</Text> : null}
+        </Text>
+        {(mainStep || mainItem) && (
+          <Text dimColor wrap="truncate-end">
+            {'  '}
+            {mainStep || (mainItem ? `${KIND[mainItem.kind][0]} ${mainItem.label}` : '')}
+          </Text>
+        )}
+        <Text dimColor wrap="truncate-end">
+          {'  '}
+          {mainStats}
+        </Text>
+        {isEmpty && <Text dimColor>{s.empty}</Text>}
+        {section('run', s.running, runAll)}
+        {section('plan', s.planned, planAll)}
+        {section('done', s.finished, doneAll, DONE_SHOWN)}
+      </Box>,
+    )
     const kitText = kitRows.filter(k => k.state !== 'idle').slice(0, SKILL_MAX).map(k => (
       <Text key={`kit-${k.name}`} wrap="truncate-end">
         <Text color={skillTint(k.name)} dimColor={k.state !== 'active'}>
@@ -2357,54 +2554,17 @@ export const register: Register = (on, options) => {
         </Text>
       </Text>
     ))
-    const kitAvailText = kitAvail.length > 0 && (
-      <Box key="kit-avail" flexDirection="column">
-        <Button key="fold-avail" label={`${folded('avail') ? '▸' : '▾'} ${s.available} · ${kitAvail.length}`} plain onPress={() => fold('avail')} />
-        {!folded('avail') && <Text dimColor>{kitAvail.map(chipLabel).join(' · ')}</Text>}
-      </Box>
+    const kitCard = card(
+      'kit',
+      s.kit,
+      kitRows.length ? `${kitActive} ${s.active} · ${kitUsed.length} ${s.used}` : '',
+      <Box flexDirection="column">
+        {kitRows.length === 0 && <Text dimColor>{s.kitEmpty}</Text>}
+        {kitText}
+        {kitAvail.length > 0 && head('avail', s.available, kitAvail.length)}
+        {kitAvail.length > 0 && !folded('avail') && <Text dimColor>{kitAvail.map(chipLabel).join(' · ')}</Text>}
+      </Box>,
     )
-    const taskRows = taskList.map((t, i) => (
-      <Text key={`task-${i}`} wrap="truncate-end">
-        <Text color={TASK_COLOR[t.status]} dimColor={t.status === 'pending'}>
-          {TASK_GLYPH[t.status]}
-        </Text>{' '}
-        <Text dimColor={t.status !== 'in_progress'} bold={t.status === 'in_progress'}>
-          {t.content}
-        </Text>
-      </Text>
-    ))
-    const cols = Math.max(24, e.props.bodyColumns || 40)
-    const barW = Math.max(6, Math.min(20, cols - 34))
-    const row = (a: AgentRun) => {
-      const [color, tag] = lookOf(a)
-      const progress = progressOf(a) ?? 0
-      const model = runModel(a)
-      const steps = a.stepTotal ? `${a.stepDone ?? 0}/${a.stepTotal}${a.stepNote ? ' ' + a.stepNote : ''} · ` : ''
-      return (
-        <Box key={a.id} flexDirection="column" marginBottom={1}>
-          <Box flexDirection="row" gap={1}>
-            <Text color={color}>▣</Text>
-            <Text bold wrap="truncate-end">
-              {a.description || a.type}
-            </Text>
-            <Text color={a.status === 'failed' ? 'red' : a.status === 'done' ? 'green' : color}>{STATUS_GLYPH[a.status]}</Text>
-          </Box>
-          <Text dimColor wrap="truncate-end">
-            {'  '}
-            {tag} · {model}
-            {a.round > 1 ? ` · ${s.round} ${a.round}` : ''}
-          </Text>
-          <Text wrap="truncate-end">
-            {'  '}
-            <Text color={color}>{ctxBar(progress * 100, barW)}</Text>
-            <Text dimColor>
-              {' '}
-              {steps}{s.ctx} {ctxOf(a)}% · ≈{fmtCost(a.costUsd)} {fmtTime(elapsed(a, at))}
-            </Text>
-          </Text>
-        </Box>
-      )
-    }
 
     return (
       <Box flexDirection="column">
@@ -2412,13 +2572,18 @@ export const register: Register = (on, options) => {
           <Text bold wrap="truncate-end">
             {title}
           </Text>
-          {toggleCompact}
+          <Button
+            key="compact"
+            label={p.isCompact ? `▾ ${s.expand}` : `▴ ${s.collapse}`}
+            plain
+            onPress={() => update($, panel, prev => ({ ...prev, isCompact: !prev.isCompact }))}
+          />
         </Box>
-        <Text dimColor>
-          ≈{fmtCost(t.cost)} · {fmtTokens(t.tokens)} {s.tokensWord} · {fmtTime(t.time)}
-        </Text>
         {p.isCompact ? (
           <Text wrap="truncate-end">
+            <Text dimColor>
+              ≈{fmtCost(t.cost)} · {fmtTokens(t.tokens)} {s.tokensWord} · {fmtTime(t.time)}{' '}
+            </Text>
             {[...running, ...finished].map(a => (
               <Text key={a.id} color={lookOf(a)[0]}>
                 {STATUS_GLYPH[a.status]}{' '}
@@ -2431,39 +2596,12 @@ export const register: Register = (on, options) => {
             ))}
           </Text>
         ) : (
-          <Box flexDirection="column" marginTop={1}>
-            <Text wrap="truncate-end">
-              <Text color={CLAY}>▣</Text> <Text bold>{s.mainSession}</Text>
-              {split.model ? <Text dimColor>{` · ${modelName(split.model)} · ${mainCtx}`}</Text> : null} <Text dimColor>{mainStep || (mainItem ? `${KIND[mainItem.kind][0]} ${mainItem.label}` : '')}</Text>
-            </Text>
-            {isEmpty && <Text dimColor>{s.empty}</Text>}
-            {running.length > 0 && <Text dimColor>{s.running} · {running.length}</Text>}
-            {running.map(row)}
-            {finished.length > 0 && toggleDone}
-            {!p.isDoneCollapsed && finished.map(row)}
-            {planned.length > 0 && <Text dimColor>{s.planned} · {planned.length}</Text>}
-            {planned.map(pl => {
-              const tier = pl.tier in TIER_COLOR ? pl.tier : 'other'
-              return (
-                <Box key={`plan-${pl.n}`} flexDirection="column" marginBottom={1}>
-                  <Text dimColor wrap="truncate-end">
-                    <Text color={colorOf(tier)}>▢</Text> {pl.n}. {pl.title} ◷
-                  </Text>
-                  <Text dimColor wrap="truncate-end">
-                    {'  '}
-                    {tierWord(tier)} · {tierModel(tier)}
-                    {pl.after.length ? ` · ${s.after} ${pl.after.join(', ')}` : ''}
-                  </Text>
-                </Box>
-              )
-            })}
-            {taskList.length > 0 && <Text dimColor>{s.tasks} · {doneCount}/{taskList.length}</Text>}
-            {taskRows}
-            {bgList.length > 0 && <Text dimColor>Background · {bgList.length}</Text>}
-            {bgRows}
-            <Text dimColor>{s.kit} · {kitActive} active of {kitRows.length}</Text>
-            {kitText}
-            {kitAvailText}
+          <Box flexDirection="column">
+            {tavern}
+            <Box flexDirection={isTwoCol ? 'row' : 'column'} gap={isTwoCol ? 1 : 0}>
+              {crewCard}
+              {kitCard}
+            </Box>
           </Box>
         )}
       </Box>
@@ -2480,9 +2618,10 @@ export const register: Register = (on, options) => {
     const stored = await read($, flow)
     let ws = await read($, windows)
     // The plan's windows are stored when a request reports them; before the first one, ask the session so the usage row is there from the start.
+    // Drawing is pure: a render may not write state, so these are used here and stored by the next measure.
     if (!ws.length) {
       const u = await $.session.usage().catch(() => null)
-      if (u?.rateLimits?.length) ws = await update($, windows, () => cleanWindows(u.rateLimits))
+      if (u?.rateLimits?.length) ws = cleanWindows(u.rateLimits)
     }
     // This band stands in for ribbon's and ponytail's rows when they are installed; any other band is kept.
     const isOurs = [...beneath].every(p => p === 'ribbon' || p === 'ponytail')
