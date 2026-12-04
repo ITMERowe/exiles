@@ -3,6 +3,11 @@
 Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-04
+### hideout 3.6.1: turn end ticks the step in progress
+- `plugins/hideout/hooks/register.tsx`: when a main-session turn ends with its answer, the task in progress is marked completed, as the app's own list does; pending steps stay planned. Why: a model that forgot its last `update_plan` left the panel showing a finished step as Running.
+- `hooks/plan.test.ts`: a test for it; hideout 62 pass. `.claude-plugin/plugin.json`: 3.6.1.
+
+## 2026-12-04
 ### hideout 3.6.0: CLI panel matches the desktop, pixel crabs, two fixes
 - `plugins/hideout/hooks/register.tsx`: the terminal panel is the desktop's layout in text: a crew card and a skills card (side by side from 70 columns), every section folds, Finished shows its newest 30 with `+N more`, agent rows have a `▸ N` tool-call toggle, tasks have a bar. Shared helpers (`isOpen`, `toggleRow`, `byWho`, `tasksIn`) moved out of the desktop branch.
 - Same file, flightdeck-style look: segmented `▰▱` bars, a timeline lane per agent (`━` while it ran), coloured card titles, and pixel crabs drawn with half blocks in each model's tint, only while a crab works.
