@@ -1792,6 +1792,16 @@ export const register: Register = (on, options) => {
     await update($, planCalls, () => 0)
     return next(e)
   }).catch(($, e, next) => next(e))
+  // A main turn that would end with plan steps never ticked is sent back once to tick them or say why they are open.
+  // The step in progress is left out: the app ticks it when the turn ends. `stop_hook_active` keeps it to one block a turn.
+  on('classic.Stop', async ($, e, next) => {
+    const r = await next(e)
+    if (r.block || e.stop_hook_active) return r
+    const open = (await read($, tasks)).filter(t => t.status === 'pending')
+    if (!open.length) return r
+    const names = open.map(t => `"${t.content}"`).join(', ')
+    return { ...r, block: `${open.length} plan step${open.length === 1 ? ' is' : 's are'} not ticked: ${names}. Call update_plan to mark the done ones completed, or say in your answer why they are still open.` }
+  }).catch(($, e, next) => next(e))
   on('tool.call', { tool: 'mcp__ccd_turn__wrap_up' }, async ($, e, next) => {
     const at = await $.clock.now()
     await update($, tasks, list => list.map(t => stampTask({ ...t, status: 'completed' }, t, at)))

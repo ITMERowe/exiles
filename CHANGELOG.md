@@ -3,6 +3,11 @@
 Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-04
+### hideout 3.6.2: unticked plan steps send the turn back once
+- `plugins/hideout/hooks/register.tsx`: a `classic.Stop` hook. When the main session would end its turn with plan steps still pending, it blocks once, naming them, and asks the model to tick the done ones with `update_plan` or say why they are open. The step in progress is left out (the app ticks it); `stop_hook_active` keeps it to one block a turn. Why: models finished every step but never ticked them, so the panel showed done work as planned.
+- `hooks/plan.test.ts`: a test for the block, the second stop and a fully ticked plan; hideout 63 pass. `.claude-plugin/plugin.json`: 3.6.2.
+
+## 2026-12-04
 ### hideout 3.6.1: turn end ticks the step in progress
 - `plugins/hideout/hooks/register.tsx`: when a main-session turn ends with its answer, the task in progress is marked completed, as the app's own list does; pending steps stay planned. Why: a model that forgot its last `update_plan` left the panel showing a finished step as Running.
 - `hooks/plan.test.ts`: a test for it; hideout 62 pass. `.claude-plugin/plugin.json`: 3.6.1.
