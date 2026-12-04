@@ -2,6 +2,14 @@
 
 Code changes, newest first: each file and section, what changed and why.
 
+## 2026-12-04
+### hideout 3.6.0: CLI panel matches the desktop, pixel crabs, two fixes
+- `plugins/hideout/hooks/register.tsx`: the terminal panel is the desktop's layout in text: a crew card and a skills card (side by side from 70 columns), every section folds, Finished shows its newest 30 with `+N more`, agent rows have a `▸ N` tool-call toggle, tasks have a bar. Shared helpers (`isOpen`, `toggleRow`, `byWho`, `tasksIn`) moved out of the desktop branch.
+- Same file, flightdeck-style look: segmented `▰▱` bars, a timeline lane per agent (`━` while it ran), coloured card titles, and pixel crabs drawn with half blocks in each model's tint, only while a crab works.
+- Same file, fix: a `turn.step` landing after `turn.complete` reset a finished subagent to Running; the step now keeps the end if its turn ended after it began.
+- Same file, fix: the band stored the usage windows while drawing, which the engine denies ("ui.render hook skipped ... state.set"); it now uses them locally and `session.measure` stores them.
+- `hooks/fold.test.ts`, `cost.test.ts`, `band.test.tsx`: a test for each; hideout 61 pass. `.claude-plugin/plugin.json`: 3.6.0.
+
 ## 2026-12-03
 ### auto-route 0.9.0: trimmed build logs, agents sized to the survey
 - `plugins/auto-route/hooks/register.ts`: a `tool.call` hook on Bash and PowerShell, in every session, trims the output of build, test and install commands (`npm`, `npx`, `pnpm`, `yarn`, `bun`, `dotnet`, `cargo`, `go build|test|vet`, `make`, `gradle`, `mvn`, `tsc`, `eslint`, `vitest`, `jest`, `pytest`, `pip install`) over 120 lines to the last 80 lines plus up to 40 earlier error or warning lines, with a one-line marker. The tool is matched after a leading `(` and `VAR=value` prefixes. A command that also reads a file (`cat`, `sed`, `head`, `git diff|show|log`, ...) is left whole. Why: cost tracks cached context re-read (r = 0.93 in the 2026-12-03 bench), and every log line is re-read on every later call; a live probe confirmed a plugin hook can rewrite a tool result.
