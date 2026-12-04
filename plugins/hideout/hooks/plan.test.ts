@@ -70,3 +70,20 @@ test('a main turn that ends with its answer ticks the step in progress, as the a
   expect((await ui.find({ key: 'fold-plan' }))?.props.label).toBe('▾ Planned · 1')
   expect(await ui.find({ key: 'fold-run' })).toBeFalsy()
 })
+
+test('a main turn ending with plan steps never ticked is sent back once', async ($, on) => {
+  mock.clock(on)
+  on('tool.call', () => ({ result: 'ok' }) as never)
+  on('classic.Stop', () => ({}) as never)
+  const stop = (active: boolean) => ($ as any).classic.Stop({ hook_event_name: 'Stop', stop_hook_active: active, session_id: 's', transcript_path: '', cwd: '/repo' })
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'Fix A', status: 'completed' }, { content: 'Fix B', status: 'in_progress' }, { content: 'Fix C', status: 'pending' }] } as never)
+  const first = await stop(false)
+  expect(first.block).toContain('"Fix C"')
+  // Not the step in progress: the app ticks that one.
+  expect(first.block).not.toContain('Fix B')
+  // The second stop of the turn goes through.
+  expect((await stop(true)).block).toBeUndefined()
+  // Once all are ticked, nothing blocks.
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', done: [3] } as never)
+  expect((await stop(false)).block).toBeUndefined()
+})
