@@ -4,6 +4,7 @@ Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-07
 ### auto-route 0.10.0: finish rules and done-check always on
+- `hooks/house.ts`: the finish rule now says where the "Not verified" section goes (HANDOFF.md, else README) and writes it before the done-check. Why: the done-check fails unless the section is in one of those files.
 - `plugins/auto-route/hooks/done-check.mjs`: new checks for stand-in text, empty slots, empty image frames in built HTML, references to missing files and README scripts that do not exist; asks for a "Not verified" section in place of a HANDOFF.md file. Why: bench sites shipped empty image boxes and none listed what was not verified.
 - `hooks/house.ts`, `hooks/register.ts`: two finish lines and the secret-staging block no longer need `houseRules`; the same lines left the house rules. Why: the bench ran with `houseRules` off, so none of it ran.
 - `hooks/*.test.*`, `README.md`, `.claude-plugin/plugin.json`: tests, docs, 0.10.0.
