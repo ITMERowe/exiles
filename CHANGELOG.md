@@ -2,6 +2,12 @@
 
 Code changes, newest first: each file and section, what changed and why.
 
+## 2026-12-07
+### auto-route 0.10.0: finish rules and done-check always on
+- `plugins/auto-route/hooks/done-check.mjs`: new checks for stand-in text, empty slots, empty image frames in built HTML, references to missing files and README scripts that do not exist; asks for a "Not verified" section in place of a HANDOFF.md file. Why: bench sites shipped empty image boxes and none listed what was not verified.
+- `hooks/house.ts`, `hooks/register.ts`: two finish lines and the secret-staging block no longer need `houseRules`; the same lines left the house rules. Why: the bench ran with `houseRules` off, so none of it ran.
+- `hooks/*.test.*`, `README.md`, `.claude-plugin/plugin.json`: tests, docs, 0.10.0.
+
 ## 2026-12-04
 ### hideout 3.6.2: unticked plan steps send the turn back once
 - `plugins/hideout/hooks/register.tsx`: a `classic.Stop` hook. When the main session would end its turn with plan steps still pending, it blocks once, naming them, and asks the model to tick the done ones with `update_plan` or say why they are open. The step in progress is left out (the app ticks it); `stop_hook_active` keeps it to one block a turn. Why: models finished every step but never ticked them, so the panel showed done work as planned.

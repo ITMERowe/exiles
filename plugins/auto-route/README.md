@@ -2,7 +2,9 @@
 
 A model-routing plugin for Claude Code. It works on its own: no other plugin is needed.
 
-- **One prompt section.** The main session's system prompt gets two lines: do small reads and edits yourself, use a subagent only for broad searches across many files or long build/test output, and use the fewest tool calls that finish the job. Subagents don't get it, so they never delegate further.
+- **Prompt rules.** The main session's system prompt gets two routing lines (do small reads and edits yourself, use a subagent only for broad searches across many files or long build/test output, use the fewest tool calls that finish the job) and two finish lines (a new project or feature ships a check that can fail; run the done-check before a build's last message and say what was not verified). Subagents don't get them, so they never delegate further.
+- **Done-check.** `hooks/done-check.mjs` runs once in the project root before a build's last message. It exits 1 with one line per miss: no README or no "Not verified" section, a site URL or base path hard-coded in a framework config, a placeholder image or stand-in text, an empty slot or empty image frame, a reference to a missing file, or a README `npm run` script that does not exist.
+- **Secret staging block.** `git add` of a secret file (`.env`, key files, credentials) is refused.
 - **The agents.** Six agents ship in `agents/`, so installing the plugin installs them. Each one is pinned to its model when it is spawned, unless the caller names a model.
 - **The survey gate.** On a survey of a GitHub profile or several repos, the main session's own `git clone` or repo-file fetch is refused until an explore agent (`auto-route:explore` or the built-in `Explore`) is spawned. It gives way after 2 refusals. It asks for one explore agent per ~3 repos, at most 3.
 - **Trimmed build logs.** Build, test and install output (`npm`, `npx`, `tsc`, `cargo`, `pytest` and similar) over 120 lines reaches every session as its last 80 lines plus up to 40 earlier error or warning lines. Commands that read a file stay whole.
@@ -18,10 +20,9 @@ A model-routing plugin for Claude Code. It works on its own: no other plugin is 
 
 ## What it does at session start
 
-Nothing runs at session start. The prompt section and, if you set `houseRules` to `on` in `/config`, the house rules go into the main session's system prompt (off by default).
+Nothing runs at session start. The prompt rules and, if you set `houseRules` to `on` in `/config`, the house rules go into the main session's system prompt (off by default).
 
-- **House rules** (`houseRules: on`). `hooks/house.ts` holds them and `hooks/register.ts` adds them to the main session's system prompt (subagents do not get them). They are short on purpose: the answer or next action first, numbered steps for real multi-step work, repo hygiene, changelog and handoff, one automated check per feature. Voice stays with the caveman plugin and code style with ponytail, so nothing is said twice. Say "stop adhd mode" to turn the shape off. If your own `CLAUDE.md` repeats these, delete the copy.
-- **Done-check** (`houseRules: on`). The house rules tell Claude to run `hooks/done-check.mjs` once in the project root before a build's final message. It exits 1 with one line per miss: no `HANDOFF.md` or README, a site URL or base path hard-coded in a framework config instead of read from the environment, or a placeholder image.
+- **House rules** (`houseRules: on`). `hooks/house.ts` holds them and `hooks/register.ts` adds them to the main session's system prompt (subagents do not get them). They are short on purpose: the answer or next action first, numbered steps for real multi-step work, repo hygiene, changelog and handoff. Voice stays with the caveman plugin and code style with ponytail, so nothing is said twice. Say "stop adhd mode" to turn the shape off. If your own `CLAUDE.md` repeats these, delete the copy.
 
 ## Install
 
