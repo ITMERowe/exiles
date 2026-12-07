@@ -2,7 +2,7 @@
 
 A model-routing plugin for Claude Code. It works on its own: no other plugin is needed.
 
-- **Prompt rules.** The main session's system prompt gets two routing lines (do small reads and edits yourself, use a subagent only for broad searches across many files or long build/test output, use the fewest tool calls that finish the job) and two finish lines (a new project or feature ships a check that can fail; run the done-check before a build's last message and say what was not verified). Subagents don't get them, so they never delegate further.
+- **Prompt rules.** The main session's system prompt gets two routing lines (do small reads and edits yourself, use a subagent only for broad searches across many files, long build/test output, long documents, hard debugging or risky diffs, use the fewest tool calls that finish the job) and two finish lines (a new project or feature ships a check that can fail; run the done-check before a build's last message and say what was not verified). Subagents don't get them, so they never delegate further.
 - **Done-check.** `hooks/done-check.mjs` runs once in the project root before a build's last message. It exits 1 with one line per miss: no README or no "Not verified" section, a site URL or base path hard-coded in a framework config, a placeholder image or stand-in text, an empty slot or empty image frame, a reference to a missing file, or a README `npm run` script that does not exist.
 - **Secret staging block.** `git add` of a secret file (`.env`, key files, credentials) is refused.
 - **The agents.** Six agents ship in `agents/`, so installing the plugin installs them. Each one is pinned to its model when it is spawned, unless the caller names a model.
