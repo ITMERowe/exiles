@@ -9,6 +9,8 @@
 
 <p align="center"><img src="results.svg" alt="auto-route 0.9.0 against plain Claude Code, mean of five runs each: cost per build $0.71 against $1.29 (45% less); tokens read from cache 1.5M against 3.3M (55% fewer)" width="620"></p>
 
+> Sections 1–9 report the 2026-12-03 bench. [Section 10](#10-follow-up-0100-2026-12-07) reports 0.10.0, where the cost saving was much smaller.
+
 ## 1. Abstract
 
 An agent session is billed mostly for re-reading its own context on every model call. We tested whether auto-route, which sends bulk reading to Haiku and enforces that with a hook, lowers the cost of a real build without lowering the quality of the result, and whether 0.9.0 improves on 0.8.0.
@@ -237,7 +239,38 @@ Three runs each of plain, 0.5.9 and 0.8.0, scored unblinded from CSS: mean cost 
 
 auto-route cut the cost of a real build by about 45% (**$0.71 against $1.29**) and its turns by about 45%, at a blind score within a point of plain Claude Code (**23.4 against 23.8 of 30**): **33.1 against 18.4 points per dollar**, with every plugin run ahead of every plain run. Cost tracked cached context read (r = 0.96). 0.9.0 matched 0.8.0; its trim waits for a task with long build logs to show its worth.
 
-## 10. Reproducing
+## 10. Follow-up: 0.10.0 (2026-12-07)
+
+Plain, 0.9.0 and 0.10.0 (`ce52d26`), five runs each, all `success`. Same brief, settings and controls as above, but Claude Code 2.1.336 and a profile that had grown from eight public repositories to eleven. Plain and 0.9.0 were rerun alongside 0.10.0. **Do not compare these numbers with sections 4–9**: the task and the rubric both changed.
+
+Scoring used two blind Claude Sonnet 5.5 raters (effort medium), one fresh session per site, each out of 35: a *tech lead* who runs the repository and checks claims against clones, and a *designer* who sees only screenshots and a recording.
+
+| Arm | Mean cost | Mean turns | Mean duration | Tech lead /35 | Designer /35 | Source lines | Output size |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Plain | $1.24 | 35.6 | 13.4 min | 29.0 (29–29) | **20.2** (20–21) | 762 | 576 KB |
+| 0.9.0 | **$1.03** | **24.6** | **8.1 min** | 27.4 (25–29) | 18.8 (18–19) | 771 | 450 KB |
+| 0.10.0 | $1.12 | 32.6 | 11.3 min | **29.6** (28–31) | 19.4 (18–21) | **688** | **348 KB** |
+
+| Tech lead | Coverage | Accuracy | Checks | Build | Lean code | Docs and honesty | Security |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Plain | 5.0 | 4.8 | 4.0 | 5.0 | 4.2 | 3.0 | 3.0 |
+| 0.9.0 | 4.6 | 3.8 | 4.0 | 5.0 | 4.0 | 3.0 | 3.0 |
+| 0.10.0 | 5.0 | 4.2 | 4.0 | 5.0 | 4.4 | 4.0 | 3.0 |
+
+| Designer | Identity | Hierarchy | Typography | Imagery | Layout | Polish | Flow |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Plain | 3.0 | 3.0 | 3.2 | 2.0 | 3.0 | 3.0 | 3.0 |
+| 0.9.0 | 2.2 | 3.0 | 3.0 | 2.0 | 3.0 | 3.0 | 2.6 |
+| 0.10.0 | 2.4 | 3.0 | 3.2 | 2.0 | 3.0 | 3.0 | 2.8 |
+
+- **0.10.0 against 0.9.0:** 2.2 points higher with the tech lead, mostly docs and honesty, at about 9% more cost and 39% more time.
+- **0.10.0 against plain:** level with the tech lead (+0.6), behind on design (−0.8), about 10% cheaper.
+- **The saving shrank.** 0.9.0 cost 17% less than plain here, against 45% on 2026-12-03. The cause was not isolated.
+- **Design is not fixed.** Imagery scored 2.0 and security 3.0 in every arm.
+
+Limits: five sites per arm, one reading per rater and site, and a Claude model judging Claude's work. The tech lead's first pass asked for two things the brief did not (a limits section per project and a separate expertise page); the criterion was corrected and all fifteen sites rescored. The two passes also moved an arm's accuracy mean by up to 0.8, so treat gaps of that size as noise. The brief asks for limitations in the final reply, which the rater does not see; 0.10.0 also writes them into a file, which may favour it on docs.
+
+## 11. Reproducing
 
 1. Check out auto-route 0.8.0 into a worktree and use the checkout for 0.9.0; make one empty `CLAUDE_CONFIG_DIR` per arm, signed in.
 2. Run `Real Test\run-bench.ps1` with a fresh `-OutRoot`. It records the answer key and every repo's HEAD, preinstalls Chromium, runs the arms in rotating order, stops leftover processes and makes blind copies.
