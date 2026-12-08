@@ -1,4 +1,25 @@
-# Does auto-route lower the cost of a real build? Two benchmarks
+# auto-route: the same build for less
+
+Two benchmarks of one real task: build a portfolio site from a GitHub profile. In both, auto-route 0.9.0 finished it cheaper and in fewer turns than plain Claude Code, with quality scores close behind.
+
+<p align="center"><img src="results.svg" alt="auto-route 0.9.0 against plain Claude Code, means of five runs. Cheaper per build: 45% on 3 December ($0.71 against $1.29), 17% on 7 December ($1.03 against $1.24). More quality points per dollar: 80% on 3 December (33.1 against 18.4), 12 to 14% on 7 December. Quality scores themselves were slightly below plain: 23.4 against 23.8 of 30, then 27.4 against 29.0 and 18.8 against 20.2 of 35." width="640"></p>
+
+## 1. What you get
+
+| | 3 December | 7 December |
+|---|---|---|
+| Cost per build | **45% less** | **17% less** |
+| Turns | 45% fewer | 31% fewer |
+| Time | 33% less | 40% less |
+| Quality points per dollar | **80% more** | **14% more** (code), **12% more** (design) |
+
+- **Cheaper both times.** The saving was large in one bench and modest in the other, so quote it as 17 to 45%.
+- **Reading goes to Haiku.** Every auto-route run in both benches sent its survey to Haiku explore agents.
+- **Quality stays close.** Within half a point of 30 on 3 December, within 2 points of 35 on 7 December.
+
+**Where plain is ahead:** it scored slightly higher both times, led on design, and on 7 December was more accurate (4.8 against 3.8 of 5). Check the facts in what you publish.
+
+### How it was measured
 
 | | Bench A | Bench B |
 |---|---|---|
@@ -10,21 +31,7 @@
 
 Both: Claude Sonnet 5.5 at effort low as the main model, headless `claude -p`, one brief (build a portfolio site from a GitHub profile), arm order rotated, a separate config folder per arm, repository HEADs frozen, sites scored blind.
 
-<p align="center"><img src="results.svg" alt="auto-route 0.9.0 against plain Claude Code, five runs each. Cost per build: $0.71 against $1.29 on 3 December, $1.03 against $1.24 on 7 December. Quality points per dollar: 33.1 against 18.4 on 3 December; on 7 December 26.5 against 23.3 (tech lead rater) and 18.2 against 16.3 (designer rater)." width="620"></p>
-
-## 1. Answer
-
-**auto-route 0.9.0, the released version, beat plain Claude Code on cost and on quality per dollar in both benches. How much depends on the bench.**
-
-| | 3 December | 7 December |
-|---|---|---|
-| Cost per build | 45% less | 17% less |
-| Quality points per dollar | 80% more | 14% more (code), 12% more (design) |
-| Quality score itself | 0.4 of 30 behind plain | 1.6 (code) and 1.4 (design) of 35 behind plain |
-
-Quote the range, not either number alone. The gain per dollar comes from the lower price, not from better sites.
-
-## 2. Cost per build (top two charts)
+## 2. Cost per build
 
 | | A: plain | A: 0.9.0 | A: change | B: plain | B: 0.9.0 | B: change |
 |---|---:|---:|---:|---:|---:|---:|
@@ -37,7 +44,7 @@ Quote the range, not either number alone. The gain per dollar comes from the low
 - In bench A every 0.9.0 run was cheaper than every plain run. In bench B the ranges overlap.
 - Every auto-route run in both benches sent its survey to Haiku explore agents.
 
-## 3. Quality per dollar (bottom two charts)
+## 3. Quality per dollar
 
 Mean score divided by mean cost. The scales differ, so compare plain with 0.9.0 inside a row, never rows with each other.
 
@@ -47,7 +54,7 @@ Mean score divided by mean cost. The scales differ, so compare plain with 0.9.0 
 | 7 December, code rater (tech lead), out of 35 | 29.0 | 23.3 | 27.4 | 26.5 | +14% |
 | 7 December, design rater, out of 35 | 20.2 | 16.3 | 18.8 | 18.2 | +12% |
 
-A cheaper but worse site can still win this measure, so read it next to the score.
+The gain per dollar comes from the lower price, not from higher scores, so read it next to the score.
 
 ## 4. Quality scores
 
@@ -75,7 +82,7 @@ The two rubrics are different instruments. Compare arms within a bench, never sc
 | 0.9.0 | 2.2 | 3.0 | 3.0 | 2.0 | 3.0 | 3.0 | 2.6 | 18.8 |
 | 0.10.0 | 2.4 | 3.0 | 3.2 | 2.0 | 3.0 | 3.0 | 2.8 | 19.4 |
 
-## 5. Why the saving shrank
+## 5. Why the saving differs between the benches
 
 The two benches differ in Claude Code version and in the size of the profile, so the cause is not isolated. What changed in the 0.9.0 runs from A to B: turns held at 25, while cache read rose from 1.47M to 1.85M tokens, cache write from 133k to 184k and output from 48k to 71k. The main session opened about ten times as many screenshots (4.2 a run against 0.4) and read more repository text itself. Plain moved too: 46 turns to 36 at about the same cost. Bench A's 0.9.0 also ran from the working checkout before its release commit.
 
