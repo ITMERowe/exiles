@@ -10,6 +10,8 @@ Two Claude Code plugins that make agent work cheaper and easier to watch. **auto
 
 *One task (build a portfolio site from a GitHub profile), same model, five runs per setup, scored blind. [Method, every run and the limits →](docs/BENCHMARK.md)*
 
+*The chart is the 2026-12-03 run. A later run on 2026-12-07, with a larger profile and a newer Claude Code, measured a 10% saving for auto-route 0.10.0 ($1.12 against $1.24). [Details →](docs/BENCHMARK.md#10-follow-up-0100-2026-12-07)*
+
 ## Install
 
 **Everything at once.** `install.ps1` installs Exiles and the plugins listed in [plugins.txt](plugins.txt). It needs git, and Claude Code on your PATH. On Windows, paste this one line into PowerShell. It downloads the repo to your temp folder and runs the installer:
