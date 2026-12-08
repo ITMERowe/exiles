@@ -10,13 +10,21 @@
 
 Both: Claude Sonnet 5.5 at effort low as the main model, headless `claude -p`, one brief (build a portfolio site from a GitHub profile), arm order rotated, a separate config folder per arm, repository HEADs frozen, sites scored blind.
 
-<p align="center"><img src="results.svg" alt="Mean cost per build, five runs each. 2026-12-03: plain Claude Code $1.29, auto-route 0.9.0 $0.71, 45% less. 2026-12-07: plain $1.24, auto-route 0.9.0 $1.03, 17% less." width="620"></p>
+<p align="center"><img src="results.svg" alt="auto-route 0.9.0 against plain Claude Code, five runs each. Cost per build: $0.71 against $1.29 on 3 December, $1.03 against $1.24 on 7 December. Quality points per dollar: 33.1 against 18.4 on 3 December; on 7 December 26.5 against 23.3 (tech lead rater) and 18.2 against 16.3 (designer rater)." width="620"></p>
 
 ## 1. Answer
 
-**auto-route 0.9.0 was cheaper than plain Claude Code in both benches, by 45% and then by 17%.** Quote the range, not either number alone. Blind scores were close in bench A (0.4 of 30 behind plain) and a little behind in bench B (1.6 of 35 as a tech lead, 1.4 of 35 as a designer).
+**auto-route 0.9.0, the released version, beat plain Claude Code on cost and on quality per dollar in both benches. How much depends on the bench.**
 
-## 2. The released version, 0.9.0, against plain
+| | 3 December | 7 December |
+|---|---|---|
+| Cost per build | 45% less | 17% less |
+| Quality points per dollar | 80% more | 14% more (code), 12% more (design) |
+| Quality score itself | 0.4 of 30 behind plain | 1.6 (code) and 1.4 (design) of 35 behind plain |
+
+Quote the range, not either number alone. The gain per dollar comes from the lower price, not from better sites.
+
+## 2. Cost per build (top two charts)
 
 | | A: plain | A: 0.9.0 | A: change | B: plain | B: 0.9.0 | B: change |
 |---|---:|---:|---:|---:|---:|---:|
@@ -29,10 +37,19 @@ Both: Claude Sonnet 5.5 at effort low as the main model, headless `claude -p`, o
 - In bench A every 0.9.0 run was cheaper than every plain run. In bench B the ranges overlap.
 - Every auto-route run in both benches sent its survey to Haiku explore agents.
 
-### Why the saving shrank
-The two benches differ in Claude Code version and in the size of the profile, so the cause is not isolated. What changed in the 0.9.0 runs from A to B: turns held at 25, while cache read rose from 1.47M to 1.85M tokens, cache write from 133k to 184k and output from 48k to 71k. The main session opened about ten times as many screenshots (4.2 a run against 0.4) and read more repository text itself. Plain moved too: 46 turns to 36 at about the same cost. Bench A's 0.9.0 also ran from the working checkout before its release commit.
+## 3. Quality per dollar (bottom two charts)
 
-## 3. Quality
+Mean score divided by mean cost. The scales differ, so compare plain with 0.9.0 inside a row, never rows with each other.
+
+| Bench and rater | Plain score | Plain per $ | 0.9.0 score | 0.9.0 per $ | Change per $ |
+|---|---:|---:|---:|---:|---:|
+| 3 December, one rater, out of 30 | 23.8 | 18.4 | 23.4 | 33.1 | +80% |
+| 7 December, code rater (tech lead), out of 35 | 29.0 | 23.3 | 27.4 | 26.5 | +14% |
+| 7 December, design rater, out of 35 | 20.2 | 16.3 | 18.8 | 18.2 | +12% |
+
+A cheaper but worse site can still win this measure, so read it next to the score.
+
+## 4. Quality scores
 
 The two rubrics are different instruments. Compare arms within a bench, never scores across benches.
 
@@ -58,20 +75,24 @@ The two rubrics are different instruments. Compare arms within a bench, never sc
 | 0.9.0 | 2.2 | 3.0 | 3.0 | 2.0 | 3.0 | 3.0 | 2.6 | 18.8 |
 | 0.10.0 | 2.4 | 3.0 | 3.2 | 2.0 | 3.0 | 3.0 | 2.8 | 19.4 |
 
-## 4. Other versions
+## 5. Why the saving shrank
+
+The two benches differ in Claude Code version and in the size of the profile, so the cause is not isolated. What changed in the 0.9.0 runs from A to B: turns held at 25, while cache read rose from 1.47M to 1.85M tokens, cache write from 133k to 184k and output from 48k to 71k. The main session opened about ten times as many screenshots (4.2 a run against 0.4) and read more repository text itself. Plain moved too: 46 turns to 36 at about the same cost. Bench A's 0.9.0 also ran from the working checkout before its release commit.
+
+## 6. Other versions
 
 | Version | Bench | Mean cost | Against plain that day | Note |
 |---|---|---:|---:|---|
 | 0.8.0 | A | $0.74 | −43% | Within noise of 0.9.0 |
 | 0.10.0 | B | $1.12 | −10% | Not released: better documentation, but 9% dearer and 39% slower than 0.9.0 |
 
-## 5. What held in both benches
+## 7. What held in both benches
 
 - auto-route cost less and took fewer turns than plain.
 - Plain led on design.
 - No arm was strong on imagery or evidence.
 
-## 6. Limits
+## 8. Limits
 
 | Category | Limitation |
 |---|---|
@@ -81,6 +102,6 @@ The two rubrics are different instruments. Compare arms within a bench, never sc
 | Environment | Headless, effort low, auto permission mode. The saving moved a lot between two environments four days apart |
 | External | One web task, one machine, one main model, auto-route alone. Other project types, Opus or Fable as main model, other skills installed, macOS and Linux are untested |
 
-## 7. Detail and reproducing
+## 9. Detail and reproducing
 
 Bench A's full report, with every run, its hypotheses and its method, is [this file as of c58077e](https://github.com/ITMERowe/exiles/blob/c58077e/docs/BENCHMARK.md). The bench script, brief, rubric and outputs are kept out of this repository.

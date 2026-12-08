@@ -6,7 +6,7 @@ Two Claude Code plugins that make agent work cheaper and easier to watch. **auto
 
 <p align="center"><img src="docs/crew.svg" alt="The crab crew: Tactician, Pathfinder, Ritualist, Martial Artist, Gladiator, Stormweaver, Chronomancer and Exile, each acting out its job" width="880"></p>
 
-<p align="center"><img src="docs/results.svg" alt="auto-route 0.9.0 against plain Claude Code, mean cost per build of five runs each: $0.71 against $1.29 on 3 December (45% less), $1.03 against $1.24 on 7 December (17% less)" width="620"></p>
+<p align="center"><img src="docs/results.svg" alt="auto-route 0.9.0 against plain Claude Code, five runs each. Cost per build: $0.71 against $1.29 on 3 December, $1.03 against $1.24 on 7 December. Quality points per dollar: 33.1 against 18.4 on 3 December; on 7 December 26.5 against 23.3 (tech lead rater) and 18.2 against 16.3 (designer rater)." width="620"></p>
 
 *One task (build a portfolio site from a GitHub profile), same model, two benchmarks of five runs per setup, scored blind. [Method, both runs and the limits →](docs/BENCHMARK.md)*
 
