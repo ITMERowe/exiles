@@ -1,5 +1,5 @@
 import type { Register } from 'claude-code'
-import { houseRules } from './house.ts'
+import { finishRules, HOUSE } from './house.ts'
 
 // One short section goes into the main session's system prompt, each agent is pinned to its model at spawn,
 // and a multi-repo survey (and, with house rules on, a risky git move) is gated at the tool call.
@@ -19,7 +19,7 @@ export const ROUTES = new Map([
 ])
 
 // Reply shape and "say what you did not check" are left to caveman and ponytail, which own them.
-export const RULES = `Do small reads and edits yourself. Use a subagent only for broad searches across many files, or for long build/test output, and only the conclusion comes back.
+export const RULES = `Do small reads and edits yourself. Use a subagent only for broad searches across many files, long build/test output, long documents, hard debugging or risky diffs, and only the conclusion comes back.
 Use the fewest tool calls that finish the job.`
 
 /** The done-check beside this module, as a path from the module's file: URL (`file:///C:/a%20b/x.ts` gives `C:/a b/done-check.mjs`). */
@@ -93,10 +93,15 @@ export const trimOutput = (text: string): string => {
 
 // Git moves the house rules forbid unless the user asked. A secret never goes through; the rest is refused once per exact command,
 // so the model must stop and either ask or, when the user already asked, rerun it.
+const SECRET_ADD = /\bgit\s+add\b.*(\.env(?!\.(example|sample|template)\b)\b|\.(pem|key|p12)\b|credentials|id_rsa)/i
+
+/** True for a command that stages a secret file: refused with or without the house rules. */
+export const stagesSecret = (command: string): boolean => splitCommand(command).some(c => !TEXT_ONLY.test(c) && SECRET_ADD.test(c))
+
 const GIT_RISK: [RegExp, string, boolean][] = [
   [/co-authored-by:.*(claude|anthropic)|generated with \[?claude/i, 'Claude attribution in a commit or PR: leave out the Co-Authored-By and "Generated with" lines', true],
   // A committed template (.env.example, .env.sample, .env.template) holds no secret; .env and .env.local do.
-  [/\bgit\s+add\b.*(\.env(?!\.(example|sample|template)\b)\b|\.(pem|key|p12)\b|credentials|id_rsa)/i, 'staging a secret file: never commit secrets', true],
+  [SECRET_ADD, 'staging a secret file: never commit secrets', true],
   [/\bgit\s+add\b.*(\s-A\b|\s--all\b|\s\.(\s|$))/, 'git add -A or .: stage files by name', false],
   [/\bgit\s+push\b.*(\s-f\b|--force(?!-))/, 'force-push: use --force-with-lease, and only when asked', false],
   [/\bgit\s+(rm\b|branch\s+-D\b|rebase\b|commit\b.*--amend)/, 'rewriting history or deleting files or branches', false],
@@ -127,10 +132,11 @@ export const register: Register = (on, options) => {
     if (!e.tools.includes('Agent')) return r
     return {
       sections: [
-        ...r.sections.filter(s => s.id !== 'auto-route:routing' && s.id !== 'auto-route:house'),
+        ...r.sections.filter(s => s.id !== 'auto-route:routing' && s.id !== 'auto-route:house' && s.id !== 'auto-route:finish'),
         { id: 'auto-route:routing', text: RULES, scope: 'session' },
+        { id: 'auto-route:finish', text: finishRules(doneCheckPath(import.meta.url)), scope: 'session' },
         ...(options.houseRules === 'on'
-          ? [{ id: 'auto-route:house', text: houseRules(doneCheckPath(import.meta.url)), scope: 'session' as const }]
+          ? [{ id: 'auto-route:house', text: HOUSE, scope: 'session' as const }]
           : []),
       ],
     }
@@ -149,6 +155,8 @@ export const register: Register = (on, options) => {
       if (!gated || e.agentId || !readsRepo(e.command) || ++refused > 2) return next(e)
       return { deny: DENY }
     })
+  for (const tool of ['Bash', 'PowerShell'])
+    on('tool.call', { tool }, ($, e, next) => (stagesSecret(e.command) ? { deny: 'auto-route: staging a secret file: never commit secrets.' } : next(e)))
   // The git hygiene rules are enforced here rather than asked for in the prompt, so they hold with the house rules on.
   const warned = new Set<string>()
   if (options.houseRules === 'on')

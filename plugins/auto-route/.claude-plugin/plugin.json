@@ -1,6 +1,6 @@
 {
   "name": "auto-route",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Routes Claude Code subagent work: one short prompt section on when to delegate, and six agents, each pinned to its model.",
   "author": {
     "name": "ITMERowe"
@@ -10,7 +10,7 @@
     "houseRules": {
       "type": "string",
       "title": "House rules",
-      "description": "on adds short rules to the main session's prompt: answer first, repo hygiene, a CHANGELOG entry and HANDOFF.md update per task, and a done-check before a build's last message. Off by default.",
+      "description": "on adds short rules to the main session's prompt: answer first, repo hygiene, and a CHANGELOG entry and HANDOFF.md update per task. Off by default.",
       "default": "off",
       "options": [
         "off",

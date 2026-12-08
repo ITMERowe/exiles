@@ -15,4 +15,4 @@ Pick one row, answer in two lines: agent and model, then the reason.
 | `auto-route:reviewer` | opus | review of risky diffs: auth, money, migrations, deletion, security |
 | `auto-route:fable` | fable | only when the user asks for Fable |
 
-The survey gate refuses the main session cloning or listing many repos until an explore agent (`auto-route:explore` or built-in `Explore`) has run. A model the caller names beats the pin; forks inherit the session model.
+On a survey of several repos, the survey gate refuses the main session's clone or repo-file fetch until an explore agent (`auto-route:explore` or built-in `Explore`) is spawned; it gives way after 2 refusals. A model the caller names beats the pin; forks inherit the session model.
