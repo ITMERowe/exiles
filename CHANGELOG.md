@@ -3,6 +3,9 @@
 Code changes, newest first: each file and section, what changed and why.
 
 ## 2026-12-07
+### Benchmark rerun on 0.10.0
+- `docs/BENCHMARK.md`, `docs/results.svg`, `README.md`: the 2026-12-03 figures replaced by the 2026-12-07 run (plain, 0.9.0, 0.10.0; two raters). Why: the old saving (45%) did not repeat.
+
 ### auto-route 0.10.0: finish rules and done-check always on
 - `hooks/register.ts`, `README.md`: the routing rule also allows a subagent for long documents, hard debugging and risky diffs. Why: it said "only" searches and build output, which contradicted what the reader, heavy and reviewer agents are for.
 - `skills/route-check/SKILL.md`: the survey gate described as the code behaves.

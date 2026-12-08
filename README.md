@@ -6,11 +6,9 @@ Two Claude Code plugins that make agent work cheaper and easier to watch. **auto
 
 <p align="center"><img src="docs/crew.svg" alt="The crab crew: Tactician, Pathfinder, Ritualist, Martial Artist, Gladiator, Stormweaver, Chronomancer and Exile, each acting out its job" width="880"></p>
 
-<p align="center"><img src="docs/results.svg" alt="auto-route 0.9.0 against plain Claude Code, mean of five runs each: cost per build $0.71 against $1.29 (45% less); tokens read from cache 1.5M against 3.3M (55% fewer)" width="620"></p>
+<p align="center"><img src="docs/results.svg" alt="auto-route 0.10.0 against plain Claude Code, mean of five runs each: cost per build $1.12 against $1.24 (10% less); tokens read from cache 1.83M against 2.06M (11% fewer)" width="620"></p>
 
 *One task (build a portfolio site from a GitHub profile), same model, five runs per setup, scored blind. [Method, every run and the limits →](docs/BENCHMARK.md)*
-
-*The chart is the 2026-12-03 run. A later run on 2026-12-07, with a larger profile and a newer Claude Code, measured a 10% saving for auto-route 0.10.0 ($1.12 against $1.24). [Details →](docs/BENCHMARK.md#10-follow-up-0100-2026-12-07)*
 
 ## Install
 
@@ -60,13 +58,13 @@ Each plugin works alone, so install just one if you like. From a terminal, run t
 | You get | Haiku for search, reading and test runs, Opus for hard or risky work | A band above the prompt, plus the Hideout panel (`/agents-info`) |
 
 **Why it works**
-- **Reading goes to Haiku, and a hook makes sure of it.** In the latest bench, every auto-route run sent its reading to Haiku agents, and all ten beat every plain run on points per dollar.
+- **Reading goes to Haiku, and a hook makes sure of it.** In the latest bench, every auto-route run sent its reading to Haiku agents.
 - **Short, cited reports.** Agents read in few calls and return terse `file:line` facts, so the main context stays small.
 - **The workflow rules ship with the plugin.** Ship a check that can fail, pick the lightest stack, no dependency chasing, count instead of estimating. Nothing depends on your own `CLAUDE.md`.
 
-**What it built.** Every site passed its own checks. Scored blind on a 30-point rubric, plain Claude Code averaged 23.8 and auto-route 0.9.0 23.4, for 18.4 against 33.1 points per dollar. Plain's half-point lead is design: some of its sites showed screenshots.
+**What it built.** Two blind raters, each out of 35. As a tech lead: plain Claude Code 29.0, auto-route 0.10.0 29.6. As a designer: plain 20.2, auto-route 19.4.
 
-**Straight talk.** Five builds per setup, one web task, one rater. The cheapest plain build ($1.15) still cost more than the dearest auto-route one ($0.81). About two thirds of any bill is your starting context, so trimming plugins you do not use saves more than any router. CLI, mobile, backend and Opus-as-main are untested. [Full method and limits →](docs/BENCHMARK.md)
+**Straight talk.** Five builds per setup, one web task, and a Claude model doing the rating. The saving is small and cost ranges overlap: $1.18 to $1.31 plain, $1.03 to $1.22 with auto-route. About two thirds of any bill is your starting context, so trimming plugins you do not use saves more than any router. CLI, mobile, backend and Opus-as-main are untested. [Full method and limits →](docs/BENCHMARK.md)
 
 ## auto-route
 
