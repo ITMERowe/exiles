@@ -2,6 +2,10 @@
 
 Code changes, newest first: each file and section, what changed and why.
 
+## 2026-12-08
+### Benchmark: two runs in one report
+- `docs/BENCHMARK.md`, `docs/results.svg`, `README.md`: the 3 December and 7 December benches side by side; the headline is the range for 0.9.0 (45% and 17%). Why: the 45% saving did not repeat.
+
 ## 2026-12-04
 ### hideout 3.6.2: unticked plan steps send the turn back once
 - `plugins/hideout/hooks/register.tsx`: a `classic.Stop` hook. When the main session would end its turn with plan steps still pending, it blocks once, naming them, and asks the model to tick the done ones with `update_plan` or say why they are open. The step in progress is left out (the app ticks it); `stop_hook_active` keeps it to one block a turn. Why: models finished every step but never ticked them, so the panel showed done work as planned.
