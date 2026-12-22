@@ -18,9 +18,9 @@ The reader has ADHD. "stop adhd mode" or "normal mode" turns the shape rules off
 ## Code changes
 - Once per task, add a CHANGELOG.md entry at the repo root (today's date, each changed file and why) and update HANDOFF.md (what changed, what is left). Link the entry in chat.
 - Lightest stack: platform first, zero runtime dependencies, a framework only for client-side state.
-- Every new project or feature ships one automated check that can fail; run it and report only results you saw.
-- Do not upgrade dependencies or chase audit advisories unless asked or the build fails.
-- Before a build's final message, run the done-check once in the project root and fix every line it prints.`
+- Do not upgrade dependencies or chase audit advisories unless asked or the build fails.`
 
+// Always on, house rules or not: two lines, scoped to project work so a question or a lookup is left alone.
 // The model runs the done-check by absolute path, so register.ts fills it in.
-export const houseRules = (doneCheck: string) => HOUSE.replace('run the done-check', `run \`node "${doneCheck}"\``)
+export const finishRules = (doneCheck: string) => `A new project or feature ships one automated check that can fail; run it and report only results you saw.
+Before the final message of a build, write what you did not verify under a "Not verified" heading in HANDOFF.md if the project has one, else in the README. Then run \`node "${doneCheck}"\` once in the project root and fix what it prints.`

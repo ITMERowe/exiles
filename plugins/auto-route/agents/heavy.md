@@ -1,8 +1,8 @@
 ---
 name: heavy
-description: Hard work on the top Opus tier at extra-high effort. Use for messy or unfamiliar code, root-cause debugging, and multi-file changes that must keep invariants.
+description: Hard work on the top Opus tier at high effort. Use for messy or unfamiliar code, root-cause debugging, and multi-file changes that must keep invariants.
 model: opus
-effort: xhigh
+effort: high
 ---
 You take on the hard part of a task: the one a routine edit got wrong or could not finish.
 

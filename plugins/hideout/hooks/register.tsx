@@ -461,11 +461,12 @@ const runModel = (a: AgentRun): string => (a.effort ? `${modelName(a.model)} · 
 type Price = [input: number, output: number, cacheRead: number, cacheWrite: number]
 
 const PRICES: [RegExp, Price][] = [
+  [/(fable|mythos)-5-2(?!\d)/, [8, 40, 0.2, 16]],
   [/(fable|mythos)-5-1/, [10, 50, 0.25, 20]],
   [/fable|mythos/, [10, 50, 1, 20]],
-  [/opus-5-5/, [4, 20, 0.2, 8]],
+  [/opus-5-[56]/, [4, 20, 0.2, 8]],
   [/opus/, [5, 25, 0.5, 10]],
-  [/sonnet-5-5/, [2, 10, 0.1, 4]],
+  [/sonnet-5-[56]/, [2, 10, 0.1, 4]],
   [/sonnet-5/, [2, 10, 0.2, 4]],
   [/sonnet/, [3, 15, 0.3, 6]],
   [/haiku-5-5/, [0.1, 0.5, 0.01, 0.2]],

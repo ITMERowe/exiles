@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { doneCheckPath, gitRisk, isNoisy, isSurvey, readsRepo, RULES, splitCommand, trimOutput } from './register.ts'
+import { doneCheckPath, gitRisk, isNoisy, isSurvey, readsRepo, RULES, splitCommand, stagesSecret, trimOutput } from './register.ts'
 
 test('long build output keeps its tail and earlier error lines; short output and file reads stay whole', () => {
   const long = Array.from({ length: 300 }, (_, i) => (i === 10 ? 'src/a.ts(3,1): error TS2304: x' : `line ${i}`)).join('\n')
@@ -38,7 +38,7 @@ test('the routing section reaches only a prompt that can delegate', async ($, on
   on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'hi', scope: 'shared' }] }))
   const base = { model: 'claude-sonnet-5-5', promptModel: 'claude-sonnet-5-5', surfaces: [], outputStyle: null, traits: [] }
   const main = await $.prompt.compose({ ...base, tools: ['Agent', 'Read'] } as never)
-  expect(main.sections.map(s => s.id)).toEqual(['intro', 'auto-route:routing'])
+  expect(main.sections.map(s => s.id)).toEqual(['intro', 'auto-route:routing', 'auto-route:finish'])
   expect(main.sections[1]?.text).toBe(RULES)
   const sub = await $.prompt.compose({ ...base, tools: ['Read'] } as never)
   expect(sub.sections.map(s => s.id)).toEqual(['intro'])
@@ -48,7 +48,7 @@ test('with house rules on, the house section names the done-check by a real path
   on('prompt.compose', () => ({ sections: [] }))
   const base = { model: 'claude-sonnet-5-5', promptModel: 'claude-sonnet-5-5', surfaces: [], outputStyle: null, traits: [] }
   const r = await $.prompt.compose({ ...base, tools: ['Agent'] } as never)
-  expect(r.sections.map(s => s.id)).toEqual(['auto-route:routing', 'auto-route:house'])
+  expect(r.sections.map(s => s.id)).toEqual(['auto-route:routing', 'auto-route:finish', 'auto-route:house'])
   const text = r.sections[1]?.text ?? ''
   expect(text).toMatch(/run `node "[^"]*\/hooks\/done-check\.mjs"`/)
   expect(text).not.toContain('file:')
@@ -166,6 +166,13 @@ test('git moves the house rules forbid are caught; clean ones and quoted text ar
   expect(gitRisk('git commit -m x\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>')?.absolute).toBe(true)
   expect(gitRisk('gh pr create --body "🤖 Generated with [Claude Code](https://claude.com/claude-code)"')?.absolute).toBe(true)
   expect(gitRisk('git commit -m "fix band"')).toBeUndefined()
+})
+
+test('staging a secret is caught on its own, apart from the house rules', () => {
+  expect(stagesSecret('git add .env')).toBe(true)
+  expect(stagesSecret('git add -A && git add id_rsa')).toBe(true)
+  expect(stagesSecret('git add .env.example')).toBe(false)
+  expect(stagesSecret('echo "git add .env"')).toBe(false)
 })
 
 test('a committed env template may be staged; a real env file may not', () => {

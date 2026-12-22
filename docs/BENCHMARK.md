@@ -26,7 +26,7 @@ Two benchmarks of one real task: build a portfolio site from a GitHub profile. I
 | **Date** | 2026-12-03 | 2026-12-07 |
 | **Claude Code** | 2.1.323 | 2.1.336 |
 | **Public repositories in the profile** | 8 | 11 |
-| **Arms, five runs each** | plain, 0.8.0, 0.9.0 | plain, 0.9.0, 0.10.0 (unreleased) |
+| **Arms, five runs each** | plain, 0.8.0, 0.9.0 | plain, 0.9.0, 0.10.0 (before release) |
 | **Raters** | one, out of 30 | tech lead and designer, each out of 35 |
 
 Both: Claude Sonnet 5.5 at effort low as the main model, headless `claude -p`, one brief (build a portfolio site from a GitHub profile), arm order rotated, a separate config folder per arm, repository HEADs frozen, sites scored blind.
@@ -91,7 +91,7 @@ The two benches differ in Claude Code version and in the size of the profile, so
 | Version | Bench | Mean cost | Against plain that day | Note |
 |---|---|---:|---:|---|
 | 0.8.0 | A | $0.74 | −43% | Within noise of 0.9.0 |
-| 0.10.0 | B | $1.12 | −10% | Not released: better documentation, but 9% dearer and 39% slower than 0.9.0 |
+| 0.10.0 | B | $1.12 | −10% | Before release: better documentation, but 9% dearer and 39% slower than 0.9.0 |
 
 ## 7. What held in both benches
 

@@ -68,7 +68,7 @@ Each plugin works alone, so install just one if you like. From a terminal, run t
 
 ## auto-route
 
-Every session gets two lines on when to delegate, and six agents, each pinned to its model.
+Every session gets three lines on delegating and keeping calls few, and six agents, each pinned to its model.
 
 | Ask | Goes to |
 |---|---|

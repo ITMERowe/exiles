@@ -2,9 +2,29 @@
 
 Code changes, newest first: each file and section, what changed and why.
 
+## 2026-12-22
+### hideout 3.6.3: prices for Opus 5.6, Sonnet 5.6 and Fable 5.2
+- `plugins/hideout/hooks/register.tsx`, `hooks/cost.test.ts`, `.claude-plugin/plugin.json`: price rows and tests for the three models. Why: they fell through to older rows, so Opus 5.6 showed at $5/$25 instead of $4/$20, Sonnet 5.6 cache reads at twice their price and Fable 5.2 at $10/$50 instead of $8/$40.
+
+### auto-route 0.10.0: Opus 5.6 and Sonnet 5.6
+- `agents/heavy.md`, `README.md`: `heavy` runs at high effort, not xhigh. Why: on Opus 5.6, Artificial Analysis figures (as reported by Digital Applied) put xhigh at $3.35 a task against $2.12 for high, for 62.0 against 61.2 points. Not benchmarked here.
+- `README.md`: a note on the aliases and on low effort for a Sonnet 5.6 main session. Why: Anthropic reports about 10% more cost than Sonnet 5.5 in Claude Code at the default effort.
+
 ## 2026-12-08
+### auto-route 0.10.0: fewer screenshots
+- `hooks/register.ts`, `README.md`: one routing line on UI screenshots. Why: in the bench they added about 14% of the main session's new tokens with no visible gain in design score. Not benchmarked yet.
+
 ### Benchmark: two runs in one report
 - `docs/BENCHMARK.md`, `docs/results.svg`, `README.md`: the 3 December and 7 December benches side by side; the headline is the range for 0.9.0 (45% and 17%), and four charts show cost per build and quality points per dollar for each bench. Why: the 45% saving did not repeat.
+
+## 2026-12-07
+### auto-route 0.10.0: finish rules and done-check always on
+- `hooks/register.ts`, `README.md`: the routing rule also allows a subagent for long documents, hard debugging and risky diffs. Why: it said "only" searches and build output, which contradicted what the reader, heavy and reviewer agents are for.
+- `skills/route-check/SKILL.md`: the survey gate described as the code behaves.
+- `hooks/house.ts`: the finish rule now says where the "Not verified" section goes (HANDOFF.md, else README) and writes it before the done-check. Why: the done-check fails unless the section is in one of those files.
+- `plugins/auto-route/hooks/done-check.mjs`: new checks for stand-in text, empty slots, empty image frames in built HTML, references to missing files and README scripts that do not exist; asks for a "Not verified" section in place of a HANDOFF.md file. Why: bench sites shipped empty image boxes and none listed what was not verified.
+- `hooks/house.ts`, `hooks/register.ts`: two finish lines and the secret-staging block no longer need `houseRules`; the same lines left the house rules. Why: the bench ran with `houseRules` off, so none of it ran.
+- `hooks/*.test.*`, `README.md`, `.claude-plugin/plugin.json`: tests, docs, 0.10.0.
 
 ## 2026-12-04
 ### hideout 3.6.2: unticked plan steps send the turn back once
