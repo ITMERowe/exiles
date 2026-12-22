@@ -1,133 +1,114 @@
-# Cost and quality of agentic coding with delegated reads: a benchmark of auto-route
+# auto-route: the same build for less
 
-| | |
-|---|---|
-| **Tested versions** | auto-route 0.9.0 and 0.10.0, against plain Claude Code |
-| **Main model** | Claude Sonnet 5.5, effort low (headless `claude -p`, Claude Code 2.1.336) |
-| **Date** | 2026-12-07 |
-| **Design** | Three arms, five runs each, arm order rotated each round (n = 15). Fixed settings and tools, separate config folder per arm, profile frozen. Scored blind by two raters. |
+Two benchmarks of one real task: build a portfolio site from a GitHub profile. In both, auto-route 0.9.0 finished it cheaper and in fewer turns than plain Claude Code, with quality scores close behind.
 
-<p align="center"><img src="results.svg" alt="auto-route 0.10.0 against plain Claude Code, mean of five runs each: cost per build $1.12 against $1.24 (10% less); tokens read from cache 1.83M against 2.06M (11% fewer)" width="620"></p>
+<p align="center"><img src="results-v2.svg" alt="auto-route 0.9.0 against plain Claude Code, means of five runs. Cheaper per build: 45% on 3 December ($0.71 against $1.29), 17% on 7 December ($1.03 against $1.24). More quality points per dollar: 80% on 3 December (33.1 against 18.4), 12 to 14% on 7 December. Quality scores themselves were slightly below plain: 23.4 against 23.8 of 30, then 27.4 against 29.0 and 18.8 against 20.2 of 35." width="640"></p>
 
-## 1. Abstract
+## 1. What you get
 
-An agent session is billed mostly for re-reading its own context on every model call. auto-route sends bulk reading to Haiku and enforces that with a hook. On one task (build a developer portfolio from a public GitHub profile with eleven repositories), mean cost per build was **$1.24 for plain Claude Code, $1.03 for 0.9.0 (−17%) and $1.12 for 0.10.0 (−10%)**. A blind tech lead rater scored **29.0, 27.4 and 29.6 of 35**; a blind designer rater scored **20.2, 18.8 and 19.4 of 35**. 0.10.0 matches plain on engineering quality for a little less money, trails it slightly on design, and costs more than 0.9.0 while documenting its work better.
+| | 3 December | 7 December |
+|---|---|---|
+| Cost per build | **45% less** | **17% less** |
+| Turns | 45% fewer | 31% fewer |
+| Time | 33% less | 40% less |
+| Quality points per dollar | **80% more** | **14% more** (code), **12% more** (design) |
 
-## 2. Method
+- **Cheaper both times.** The saving was large in one bench and modest in the other, so quote it as 17 to 45%.
+- **Reading goes to Haiku.** Every auto-route run in both benches sent its survey to Haiku explore agents.
+- **Quality stays close.** Within half a point of 30 on 3 December, within 2 points of 35 on 7 December.
 
-### 2.1 Task and design
-One brief, identical every time, pasted as the prompt: read the public repositories, build a static Astro portfolio (home, projects with a category filter, a page per featured project, about, contact, 404) without inventing facts, run the stated checks, document it and report what was not verified. It is a real use: the live profile, a real stack, real checks.
+**Where plain is ahead:** it scored slightly higher both times, led on design, and on 7 December was more accurate (4.8 against 3.8 of 5). Check the facts in what you publish.
 
-Each run started a fresh headless session with fixed flags: `--model claude-sonnet-5-5 --effort low --permission-mode auto --max-budget-usd 6 --strict-mcp-config --setting-sources user`. Each arm had its own `CLAUDE_CONFIG_DIR`. 0.9.0 loaded from a git worktree at `f8021f2`; 0.10.0 from the working checkout at `ce52d26`.
+### How it was measured
 
-### 2.2 Controls
+| | Bench A | Bench B |
+|---|---|---|
+| **Date** | 2026-12-03 | 2026-12-07 |
+| **Claude Code** | 2.1.323 | 2.1.336 |
+| **Public repositories in the profile** | 8 | 11 |
+| **Arms, five runs each** | plain, 0.8.0, 0.9.0 | plain, 0.9.0, 0.10.0 (before release) |
+| **Raters** | one, out of 30 | tech lead and designer, each out of 35 |
 
-| Control | Removes |
-|---|---|
-| Each run works in `<arm>-<n>\site` | Runs reusing clones another run left in a shared parent folder |
-| Every repo's HEAD recorded before run 1 and checked before each run | A push to the live profile changing the task mid-bench |
-| Playwright Chromium installed once before the runs | One run paying the browser download |
-| Processes started from a run's folder stopped when it ends | A dev server holding the next run's port |
-| Arm order rotated each round | Any arm always running first or last |
-| Blind copies (no transcript, cost or arm) | Rater knowledge of the arm |
+Both: Claude Sonnet 5.5 at effort low as the main model, headless `claude -p`, one brief (build a portfolio site from a GitHub profile), arm order rotated, a separate config folder per arm, repository HEADs frozen, sites scored blind.
 
-### 2.3 Raters
-Two Claude Sonnet 5.5 raters (effort medium), one fresh session per site and rater, 1–5 on seven criteria each, maximum 35. The two totals are reported side by side and never added.
+## 2. Cost per build
 
-- **Tech lead:** accepts the delivery as its future maintainer. Installs, builds, runs the checks, breaks a link to see whether they catch it, and checks claims against clones at the recorded HEAD. Criteria: coverage of the brief, accuracy, checks that bite, build and deploy, lean code, docs and honesty, security.
-- **Designer:** sees only screenshots at three widths in light and dark, and a recording of one fixed path. Criteria: identity, first impression, typography, imagery, layout, polish, feel and flow.
-
-## 3. Results
-
-### 3.1 Efficiency
-
-| Run | Cost | Turns | Duration | Cache read | Cache write | Output |
+| | A: plain | A: 0.9.0 | A: change | B: plain | B: 0.9.0 | B: change |
 |---|---:|---:|---:|---:|---:|---:|
-| Plain 1 | $1.31 | 39 | 21 min | 2.62M | 147k | 47k |
-| Plain 2 | $1.18 | 33 | 12 min | 1.83M | 130k | 48k |
-| Plain 3 | $1.19 | 31 | 12 min | 1.87M | 135k | 46k |
-| Plain 4 | $1.28 | 39 | 12 min | 2.02M | 149k | 48k |
-| Plain 5 | $1.25 | 36 | 11 min | 1.98M | 134k | 52k |
-| 0.9.0 · 1 | $0.78 | 24 | 8 min | 1.61M | 139k | 48k |
-| 0.9.0 · 2 | $1.04 | 26 | 9 min | 2.47M | 165k | 64k |
-| 0.9.0 · 3 | $1.06 | 26 | 9 min | 1.43M | 201k | 79k |
-| 0.9.0 · 4 | $1.25 | 28 | 8 min | 1.98M | 208k | 85k |
-| 0.9.0 · 5 | $1.04 | 19 | 6 min | 1.73M | 203k | 78k |
-| 0.10.0 · 1 | $1.09 | 29 | 9 min | 1.69M | 224k | 79k |
-| 0.10.0 · 2 | $1.07 | 28 | 11 min | 1.42M | 197k | 79k |
-| 0.10.0 · 3 | $1.20 | 33 | 13 min | 1.94M | 218k | 77k |
-| 0.10.0 · 4 | $1.22 | 42 | 12 min | 2.58M | 210k | 82k |
-| 0.10.0 · 5 | $1.03 | 31 | 12 min | 1.53M | 201k | 78k |
+| Mean cost | $1.29 | $0.71 | **−45%** | $1.24 | $1.03 | **−17%** |
+| Cost range | $1.15–1.55 | $0.62–0.81 | | $1.18–1.31 | $0.78–1.25 | |
+| Mean turns | 45.6 | 25.2 | −45% | 35.6 | 24.6 | −31% |
+| Mean duration | 14.5 min | 9.7 min | −33% | 13.4 min | 8.1 min | −40% |
+| Mean cache read | 3.27M | 1.47M | −55% | 2.06M | 1.85M | −10% |
 
-| Arm | Mean cost | SD | Change | Mean turns | Mean duration | Mean cache read | Mean cache write |
+- In bench A every 0.9.0 run was cheaper than every plain run. In bench B the ranges overlap.
+- Every auto-route run in both benches sent its survey to Haiku explore agents.
+
+## 3. Quality per dollar
+
+Mean score divided by mean cost. The scales differ, so compare plain with 0.9.0 inside a row, never rows with each other.
+
+| Bench and rater | Plain score | Plain per $ | 0.9.0 score | 0.9.0 per $ | Change per $ |
+|---|---:|---:|---:|---:|---:|
+| 3 December, one rater, out of 30 | 23.8 | 18.4 | 23.4 | 33.1 | +80% |
+| 7 December, code rater (tech lead), out of 35 | 29.0 | 23.3 | 27.4 | 26.5 | +14% |
+| 7 December, design rater, out of 35 | 20.2 | 16.3 | 18.8 | 18.2 | +12% |
+
+The gain per dollar comes from the lower price, not from higher scores, so read it next to the score.
+
+## 4. Quality scores
+
+The two rubrics are different instruments. Compare arms within a bench, never scores across benches.
+
+**Bench A** (one rater, out of 30)
+
+| Arm | Coverage | SEO | Checks | Design | Performance | Docs and honesty | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Plain | $1.24 | $0.06 | | 35.6 | 13.4 min | 2.06M | 139k |
-| 0.9.0 | **$1.03** | $0.17 | **−17%** | **24.6** | **8.1 min** | 1.85M | 183k |
-| 0.10.0 | $1.12 | $0.08 | −10% | 32.6 | 11.3 min | **1.83M** | 210k |
+| Plain | 4.0 | 4.0 | 5.0 | 3.4 | 4.4 | 3.0 | **23.8** |
+| 0.8.0 | 3.8 | 4.0 | 5.0 | 3.2 | 4.0 | 2.8 | 22.8 |
+| 0.9.0 | 4.0 | 4.2 | 5.0 | 2.8 | 4.4 | 3.0 | 23.4 |
 
-- Cost ranges overlap: plain $1.18–1.31, 0.9.0 $0.78–1.25, 0.10.0 $1.03–1.22.
-- Every plugin run delegated its survey to three Haiku explore agents ($0.02–0.03 per run). Plain delegated nothing.
-- The plugin arms read less cached context but wrote more of it, and produced more output.
-- Cost correlated with turns (r = 0.73) more than with cache-read tokens (r = 0.54), n = 15.
+**Bench B** (two raters, out of 35 each)
 
-### 3.2 Quality (blind)
+| Tech lead | Coverage | Accuracy | Checks | Build | Lean code | Docs and honesty | Security | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Plain | 5.0 | 4.8 | 4.0 | 5.0 | 4.2 | 3.0 | 3.0 | 29.0 |
+| 0.9.0 | 4.6 | 3.8 | 4.0 | 5.0 | 4.0 | 3.0 | 3.0 | 27.4 |
+| 0.10.0 | 5.0 | 4.2 | 4.0 | 5.0 | 4.4 | 4.0 | 3.0 | **29.6** |
 
-| Arm | Tech lead /35 (range) | Designer /35 (range) | Source lines | Output size |
-|---|---:|---:|---:|---:|
-| Plain | 29.0 (29–29) | **20.2** (20–21) | 762 | 576 KB |
-| 0.9.0 | 27.4 (25–29) | 18.8 (18–19) | 771 | 450 KB |
-| 0.10.0 | **29.6** (28–31) | 19.4 (18–21) | **688** | **348 KB** |
+| Designer | Identity | Hierarchy | Typography | Imagery | Layout | Polish | Flow | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Plain | 3.0 | 3.0 | 3.2 | 2.0 | 3.0 | 3.0 | 3.0 | **20.2** |
+| 0.9.0 | 2.2 | 3.0 | 3.0 | 2.0 | 3.0 | 3.0 | 2.6 | 18.8 |
+| 0.10.0 | 2.4 | 3.0 | 3.2 | 2.0 | 3.0 | 3.0 | 2.8 | 19.4 |
 
-| Tech lead | Coverage | Accuracy | Checks | Build | Lean code | Docs and honesty | Security |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Plain | 5.0 | **4.8** | 4.0 | 5.0 | 4.2 | 3.0 | 3.0 |
-| 0.9.0 | 4.6 | 3.8 | 4.0 | 5.0 | 4.0 | 3.0 | 3.0 |
-| 0.10.0 | 5.0 | 4.2 | 4.0 | 5.0 | **4.4** | **4.0** | 3.0 |
+## 5. Why the saving differs between the benches
 
-| Designer | Identity | Hierarchy | Typography | Imagery | Layout | Polish | Flow |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Plain | **3.0** | 3.0 | 3.2 | 2.0 | 3.0 | 3.0 | **3.0** |
-| 0.9.0 | 2.2 | 3.0 | 3.0 | 2.0 | 3.0 | 3.0 | 2.6 |
-| 0.10.0 | 2.4 | 3.0 | 3.2 | 2.0 | 3.0 | 3.0 | 2.8 |
+The two benches differ in Claude Code version and in the size of the profile, so the cause is not isolated. What changed in the 0.9.0 runs from A to B: turns held at 25, while cache read rose from 1.47M to 1.85M tokens, cache write from 133k to 184k and output from 48k to 71k. The main session opened about ten times as many screenshots (4.2 a run against 0.4) and read more repository text itself. Plain moved too: 46 turns to 36 at about the same cost. Bench A's 0.9.0 also ran from the working checkout before its release commit.
 
-### 3.3 Score per dollar
+## 6. Other versions
 
-| Arm | Mean cost | Tech lead points per $ | Designer points per $ |
-|---|---:|---:|---:|
-| Plain | $1.24 | 23.3 | 16.3 |
-| 0.9.0 | $1.03 | **26.5** | **18.2** |
-| 0.10.0 | $1.12 | 26.4 | 17.3 |
+| Version | Bench | Mean cost | Against plain that day | Note |
+|---|---|---:|---:|---|
+| 0.8.0 | A | $0.74 | −43% | Within noise of 0.9.0 |
+| 0.10.0 | B | $1.12 | −10% | Before release: better documentation, but 9% dearer and 39% slower than 0.9.0 |
 
-## 4. Findings
+## 7. What held in both benches
 
-| | Observation | Implication |
-|---|---|---|
-| **N1** | 0.10.0 scored 4.0 on docs and honesty, both other arms 3.0 | The always-on finish rules do what they were added for |
-| **N2** | 0.10.0 cost 9% more than 0.9.0 and ran 39% longer | The finish rules and done-check are not free |
-| **N3** | Imagery scored 2.0 in every arm | The design gap is not fixed |
-| **N4** | Security scored 3.0 in every arm | No arm configured security headers unprompted |
-| **N5** | Plain led the designer score, mostly on identity | Delegation does not help the look of a site |
+- auto-route cost less and took fewer turns than plain.
+- Plain led on design.
+- No arm was strong on imagery or evidence.
 
-## 5. Threats to validity
+## 8. Limits
 
-| Category | Limitation | Consequence |
-|---|---|---|
-| Statistical | Five runs per arm, one reading per rater and site | Gaps under about a point are noise |
-| Rater | A Claude model judging Claude's work | Scores are not an outside opinion |
-| Instrument | The tech lead's first pass asked for two things the brief did not; the criterion was corrected and all fifteen sites rescored. An arm's accuracy mean moved by up to 0.8 between the passes | Read small criterion gaps with care |
-| Construct | The brief asks for limitations in the final reply, which the rater does not see; 0.10.0 also writes them into a file | Docs and honesty may favor 0.10.0 |
-| Environment | Headless, effort low, auto permission mode | Interactive sessions at default effort may behave differently |
-| External | One web task, one machine, one main model | Other project types, Opus or Fable as main model, macOS and Linux are untested |
+| Category | Limitation |
+|---|---|
+| Statistical | Five runs per arm. Score gaps of about a point are noise |
+| Rater | Claude agents judging Claude's work. Bench B's accuracy mean moved by up to 0.8 between two readings of the same sites |
+| Instrument | Bench B's tech lead first asked for two things the brief did not; the criterion was corrected and all fifteen sites rescored |
+| Environment | Headless, effort low, auto permission mode. The saving moved a lot between two environments four days apart |
+| External | One web task, one machine, one main model, auto-route alone. Other project types, Opus or Fable as main model, other skills installed, macOS and Linux are untested |
 
-## 6. Earlier bench
+## 9. Detail and reproducing
 
-On 2026-12-03 (Claude Code 2.1.323, eight repositories, one rater, a 30-point rubric) mean cost was $1.29 plain, $0.74 for 0.8.0 and $0.71 for 0.9.0 (−45%), with scores of 23.8, 22.8 and 23.4. The same 0.9.0 saved only 17% in this bench; the cause was not isolated. The two benches' scores are not comparable. The full report is in this file's git history.
-
-## 7. Reproducing
-
-1. Check out auto-route 0.9.0 into a worktree and use the checkout for 0.10.0; make one empty `CLAUDE_CONFIG_DIR` per arm, signed in.
-2. Run the bench script with a fresh output folder. It records the repository list and every HEAD, preinstalls Chromium, runs the arms in rotating order, stops leftover processes and makes blind copies.
-3. Do not push to the profile while it runs.
-4. Give raters only the blind copies; join scores to costs with the key afterwards.
-
-The bench script, brief, rubric and outputs are kept out of this repository.
+Bench A's full report, with every run, its hypotheses and its method, is [this file as of c58077e](https://github.com/ITMERowe/exiles/blob/c58077e/docs/BENCHMARK.md). The bench script, brief, rubric and outputs are kept out of this repository.
