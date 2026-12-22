@@ -20,6 +20,7 @@ export const ROUTES = new Map([
 
 // Reply shape and "say what you did not check" are left to caveman and ponytail, which own them.
 export const RULES = `Do small reads and edits yourself. Use a subagent only for broad searches across many files, long build/test output, long documents, hard debugging or risky diffs, and only the conclusion comes back.
+To check a UI, look at one desktop and one phone screenshot, once; look again only after fixing something they showed.
 Use the fewest tool calls that finish the job.`
 
 /** The done-check beside this module, as a path from the module's file: URL (`file:///C:/a%20b/x.ts` gives `C:/a b/done-check.mjs`). */

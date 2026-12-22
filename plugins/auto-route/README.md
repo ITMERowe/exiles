@@ -2,7 +2,7 @@
 
 A model-routing plugin for Claude Code. It works on its own: no other plugin is needed.
 
-- **Prompt rules.** The main session's system prompt gets two routing lines (do small reads and edits yourself, use a subagent only for broad searches across many files, long build/test output, long documents, hard debugging or risky diffs, use the fewest tool calls that finish the job) and two finish lines (a new project or feature ships a check that can fail; run the done-check before a build's last message and say what was not verified). Subagents don't get them, so they never delegate further.
+- **Prompt rules.** The main session's system prompt gets three routing lines (do small reads and edits yourself, use a subagent only for broad searches across many files, long build/test output, long documents, hard debugging or risky diffs, check a UI with one desktop and one phone screenshot, use the fewest tool calls that finish the job) and two finish lines (a new project or feature ships a check that can fail; run the done-check before a build's last message and say what was not verified). Subagents don't get them, so they never delegate further.
 - **Done-check.** `hooks/done-check.mjs` runs once in the project root before a build's last message. It exits 1 with one line per miss: no README or no "Not verified" section, a site URL or base path hard-coded in a framework config, a placeholder image or stand-in text, an empty slot or empty image frame, a reference to a missing file, or a README `npm run` script that does not exist.
 - **Secret staging block.** `git add` of a secret file (`.env`, key files, credentials) is refused.
 - **The agents.** Six agents ship in `agents/`, so installing the plugin installs them. Each one is pinned to its model when it is spawned, unless the caller names a model.
@@ -12,11 +12,13 @@ A model-routing plugin for Claude Code. It works on its own: no other plugin is 
 |---|---|---|
 | Bug that resists ordinary debugging, only when you ask for Fable | `auto-route:fable` | fable |
 | Auth, permissions, payments, migrations, deletion, concurrency, security | `auto-route:reviewer` | opus |
-| Messy code, root-cause debugging, multi-file change with invariants | `auto-route:heavy` | opus, extra-high effort |
+| Messy code, root-cause debugging, multi-file change with invariants | `auto-route:heavy` | opus, high effort |
 | Read a guide, post, doc page or link | `auto-route:reader` | haiku |
 | Locate code ("where is X", "what calls Y"), a broad sweep across many files, or inspecting a GitHub profile or repos before a build | `auto-route:explore` | haiku |
 | Run build, lint, typecheck or tests; report pass or fail with the error lines | `auto-route:verifier` | haiku |
 | Anything else | main session | session model |
+
+The model names are aliases, so `opus` is Opus 5.6 from Claude Code 2.1.354. If your main session runs on Sonnet 5.6, `/effort low` keeps the cost down: Anthropic puts it at about 10% more than Sonnet 5.5 in Claude Code at the default effort.
 
 ## What it does at session start
 

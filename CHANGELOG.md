@@ -2,6 +2,18 @@
 
 Code changes, newest first: each file and section, what changed and why.
 
+## 2026-12-22
+### hideout 3.6.3: prices for Opus 5.6, Sonnet 5.6 and Fable 5.2
+- `plugins/hideout/hooks/register.tsx`, `hooks/cost.test.ts`, `.claude-plugin/plugin.json`: price rows and tests for the three models. Why: they fell through to older rows, so Opus 5.6 showed at $5/$25 instead of $4/$20, Sonnet 5.6 cache reads at twice their price and Fable 5.2 at $10/$50 instead of $8/$40.
+
+### auto-route 0.10.0: Opus 5.6 and Sonnet 5.6
+- `agents/heavy.md`, `README.md`: `heavy` runs at high effort, not xhigh. Why: on Opus 5.6, Artificial Analysis figures (as reported by Digital Applied) put xhigh at $3.35 a task against $2.12 for high, for 62.0 against 61.2 points. Not benchmarked here.
+- `README.md`: a note on the aliases and on low effort for a Sonnet 5.6 main session. Why: Anthropic reports about 10% more cost than Sonnet 5.5 in Claude Code at the default effort.
+
+## 2026-12-08
+### auto-route 0.10.0: fewer screenshots
+- `hooks/register.ts`, `README.md`: one routing line on UI screenshots. Why: in the bench they added about 14% of the main session's new tokens with no visible gain in design score. Not benchmarked yet.
+
 ## 2026-12-07
 ### Benchmark rerun on 0.10.0
 - `docs/BENCHMARK.md`, `docs/results.svg`, `README.md`: the 2026-12-03 figures replaced by the 2026-12-07 run (plain, 0.9.0, 0.10.0; two raters). Why: the old saving (45%) did not repeat.
